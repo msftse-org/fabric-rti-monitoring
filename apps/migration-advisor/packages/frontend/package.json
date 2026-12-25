@@ -18,6 +18,7 @@
     "test": "node --experimental-strip-types --test test/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
+    "build:public": "tsc --noEmit && vite build --mode public",
     "build:fabric": "tsc --noEmit && vite build"
   }
 }

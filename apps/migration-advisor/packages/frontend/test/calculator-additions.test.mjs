@@ -53,7 +53,7 @@ test('source and Fabric retention are independent and Datadog public tiers use m
   assert.equal(line(sourceChanged, 'storage').amount, line(before, 'storage').amount);
   s.fabricRetentionDays = '60';
   const targetChanged = calculateAutomatic(s);
-  close(line(targetChanged, 'storage').amount, 13 * 60 / 5 * .023);
+  close(line(targetChanged, 'storage').amount, 13 * 60 / 7 * .023);
   assert.equal(targetChanged.datadog.total, sourceChanged.datadog.total);
   for (const [days, rate] of [['3', 1.06], ['7', 1.27], ['15', 1.7], ['30', 2.5]]) {
     s.retention = days;
@@ -108,9 +108,9 @@ test('one-time load uses PAYG burst/window, not a second reservation or recurrin
   assert.equal(result.oneTime.capacityUnits, 32);
   assert.equal(result.oneTime.peakCapacityUnits, 34);
   close(result.oneTime.computeCost, 32 * 24 * .18);
-  close(result.oneTime.retainedGB, 200);
-  close(result.oneTime.storageMonthlyWhileRetained, 200 * .023);
-  close(result.oneTime.firstMonthStorage, 200 * .023 * 15 / 30);
+  close(result.oneTime.retainedGB, 1000 / 7);
+  close(result.oneTime.storageMonthlyWhileRetained, 1000 / 7 * .023);
+  close(result.oneTime.firstMonthStorage, 1000 / 7 * .023 * 15 / 30);
   close(result.oneTime.total, result.oneTime.computeCost + result.oneTime.firstMonthStorage);
   close(result.firstMonthTotal, result.target.total + result.oneTime.total);
   s.oneTimeLoadHours = '1';
@@ -124,10 +124,11 @@ test('one-time load uses PAYG burst/window, not a second reservation or recurrin
 test('multi-month loaded retention charges only one month of storage in month one, not the full lifecycle', () => {
   const s = { ...defaultScenario(), oneTimeLoadEnabled: true, oneTimeLoadGB: '1000', oneTimeLoadHours: '24', fabricRetentionDays: '90' };
   const result = calculateAutomatic(s);
-  close(result.oneTime.storageMonthlyWhileRetained, 200 * .023);
-  close(result.oneTime.firstMonthStorage, 200 * .023);
-  close(result.oneTime.total, result.oneTime.computeCost + 200 * .023);
-  close(result.firstMonthTotal, result.target.total + result.oneTime.computeCost + 200 * .023);
+  const monthlyStorage = 1000 / 7 * .023;
+  close(result.oneTime.storageMonthlyWhileRetained, monthlyStorage);
+  close(result.oneTime.firstMonthStorage, monthlyStorage);
+  close(result.oneTime.total, result.oneTime.computeCost + monthlyStorage);
+  close(result.firstMonthTotal, result.target.total + result.oneTime.computeCost + monthlyStorage);
   close(result.savings, result.datadog.total - result.target.total);
 });
 

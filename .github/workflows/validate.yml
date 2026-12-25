@@ -117,3 +117,4 @@ jobs:
         run: |
           npm run typecheck
           npm run build
+          npm run build:planning-tools

@@ -48,12 +48,13 @@ export function restoreDocument(text:string):{vendor:Vendor;plan:Plan;scenario:S
   const plan=restorePlan(d.plan);
   if(d.version!==1 || d.kind!=='manual-observability-plan' || !['Datadog','Coralogix'].includes(d.vendor) || !plan) throw new Error('Unsupported or invalid plan file (version 1 required).');
   const defaults=defaultScenario();
-  // Version 1 predates the bill override and RUM inputs. Only these known
-  // additions receive defaults; unknown properties and malformed values still fail.
+  // Only known additions to version 1 receive defaults; malformed values still fail.
   if(d.scenario && typeof d.scenario==='object' && !Array.isArray(d.scenario)) {
     for(const key of ['ddContract','rumMonthlyGB','rumKBPerSession','cxRum','cxRumMonthlyGB','cxRumMonthlyCost','rumSharedEventHub',
-      'fabricReservation','dashboard','fabricRetentionDays','cxRetentionDays','ddRetentionQuoteDays','cxQuoteRetentionDays','oneTimeLoadEnabled','oneTimeLoadGB','oneTimeLoadHours'] as const)
+      'fabricReservation','dashboard','fabricRetentionDays','fabricCompressionRatio','cxRetentionDays','ddRetentionQuoteDays','cxQuoteRetentionDays','oneTimeLoadEnabled','oneTimeLoadGB','oneTimeLoadHours'] as const)
       if(!Object.hasOwn(d.scenario,key)) d.scenario[key]=defaults[key];
+    if(!Object.hasOwn(d.scenario,'fabricHotDays'))
+      d.scenario.fabricHotDays=String(Math.min(Number(defaults.fabricHotDays),Number(d.scenario.fabricRetentionDays)));
   }
   if(!d.scenario || Object.keys(d.scenario).length!==Object.keys(defaults).length) throw new Error('Scenario schema does not match this version.');
   for(const [key,value] of Object.entries(defaults)) {

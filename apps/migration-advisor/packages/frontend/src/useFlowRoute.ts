@@ -18,7 +18,7 @@ function navigate(next: FlowRoute, replace = false) {
   else window.history.pushState(null, '', hash);
   window.dispatchEvent(new Event('hashchange'));
 }
-export function useFlowRoute() {
+export function useFlowRoute(parse: (hash: string) => FlowRoute = parseFlowRoute) {
   const hash = useSyncExternalStore(subscribe, readHash);
-  return { route: parseFlowRoute(hash), navigate };
+  return { route: parse(hash), navigate, hash };
 }

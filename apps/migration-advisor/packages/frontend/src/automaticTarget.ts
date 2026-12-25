@@ -1,4 +1,4 @@
-import { calculate, defaultScenario, validateScenario } from './model.ts';
+import { calculate, defaultScenario, parseNumber, validateScenario } from './model.ts';
 import type { Line, Scenario, Stack } from './model.ts';
 import { fabricPricing } from './fabricPricing.ts';
 
@@ -18,7 +18,6 @@ const reference = {
   lowerCUHoursPerGB: 23 / 1000,
   continuousCUHoursPerGB: 817 / 2500,
   headroom: 1.3,
-  compression: 5,
   collectorGBDayPerReplica: 250,
   appInsightsGB: 2.30,
   eventHubsTUHour: .03,
@@ -84,7 +83,10 @@ export function calculateAutomatic(scenario: Scenario, vendor: 'Datadog' | 'Cora
     ? 'Entered source volume used as an approximate 1:1 target-volume proxy'
     : `Estimate: ${scenario.rumSessions} sessions × ${scenario.rumKBPerSession} assumed KB/session ÷ 1,000,000`;
   const retentionDays = Number(scenario.fabricRetentionDays);
-  const retainedGB = dailyGB * retentionDays / reference.compression;
+  const hotDays = Number(scenario.fabricHotDays);
+  const compressionRatio = Number(scenario.fabricCompressionRatio);
+  const retainedGB = dailyGB * retentionDays / compressionRatio;
+  const hotGB = dailyGB * hotDays / compressionRatio;
   // Browser telemetry bypasses the existing OTel Collector.
   const collectorReplicas = Math.max(1, Math.ceil(baselineDailyGB / reference.collectorGBDayPerReplica));
   const collectorRate = .5 * reference.cpuSecond + reference.memoryGBSecond;
@@ -97,8 +99,8 @@ export function calculateAutomatic(scenario: Scenario, vendor: 'Datadog' | 'Cora
     ? `RUM average ingress requires ${requiredThroughputUnits} TUs, exceeding the ${reference.eventHubsMaxTUs}-TU limit for one Event Hubs Standard namespace${scenario.rumSharedEventHub ? ' even with a shared-TU credit' : ''}. Multiple namespaces or another tier require separate sizing and pricing; no Event Hubs price, complete target estimate or savings is calculated.`
     : null;
   const common = [
-    pricedLine('storage', 'Estimated retained OneLake storage', baselineDailyGB * retentionDays / reference.compression, storageRate,
-      `${baselineDailyGB} GB/day × ${retentionDays} independent Fabric retention days ÷ 5 assumed compression × ${storageRate===null?'regional quote required':`$${storageRate}/GB-month`}`, 'azure-retail-fabric'),
+    pricedLine('storage', 'Estimated retained OneLake storage', baselineDailyGB * retentionDays / compressionRatio, storageRate,
+      `${baselineDailyGB} GB/day × ${retentionDays} total Fabric retention days ÷ ${compressionRatio} compression factor × ${storageRate===null?'regional quote required':`$${storageRate}/GB-month`}`, 'azure-retail-fabric'),
     ...(rumEnabled ? [
       pricedLine('rum-appinsights', 'Application Insights · browser ingestion', rumMonthlyGB, reference.appInsightsGB,
         `${rumMonthlyGB} estimated GB/month × $2.30/GB; no account-level free allowance assumed. ${volumeBasis}.`, 'appinsights-pricing'),
@@ -106,8 +108,8 @@ export function calculateAutomatic(scenario: Scenario, vendor: 'Datadog' | 'Cora
         incrementalThroughputUnits * reference.eventHubsHours, eventHubsLimitExceeded ? null : reference.eventHubsTUHour,
         eventHubsLimitExplanation ?? `${requiredThroughputUnits} required TU(s) (minimum 1; sized from average ingress) − ${scenario.rumSharedEventHub && requiredThroughputUnits ? 1 : 0} assumed spare shared TU(s) = ${incrementalThroughputUnits} additional × 730 hours × $0.03/TU-hour. Excludes $0.028/million billable 64-KB ingress units; diagnostic batching is unknown.`,
         eventHubsLimitExceeded ? 'eventhubs-limits' : 'eventhubs-pricing'),
-      pricedLine('rum-storage', 'Fabric · additional browser OneLake storage', rumDailyGB * retentionDays / reference.compression, storageRate,
-        `${rumMonthlyGB} GB/month ÷ ${days} days × ${retentionDays} independent Fabric retention days ÷ 5 assumed compression × ${storageRate===null?'regional quote required':`$${storageRate}/GB-month`}`, 'azure-retail-fabric'),
+      pricedLine('rum-storage', 'Fabric · additional browser OneLake storage', rumDailyGB * retentionDays / compressionRatio, storageRate,
+        `${rumMonthlyGB} GB/month ÷ ${days} days × ${retentionDays} total Fabric retention days ÷ ${compressionRatio} compression factor × ${storageRate===null?'regional quote required':`$${storageRate}/GB-month`}`, 'azure-retail-fabric'),
     ] : []),
     ...(scenario.dashboard==='grafana'?[
     pricedLine('grafana', 'Grafana Standard X1 hosting', calendarHours * 2, reference.standardUnitHour,
@@ -141,7 +143,7 @@ export function calculateAutomatic(scenario: Scenario, vendor: 'Datadog' | 'Cora
   const source = vendor === 'Datadog' ? original.datadog : original.coralogix;
   const target = continuous.stack;
   const automatic = {
-    dailyGB, monthlyGB, retentionDays, hours, retainedGB, collectorReplicas,
+    dailyGB, monthlyGB, retentionDays, hotDays, compressionRatio, hours, retainedGB, hotGB, collectorReplicas,
     rum: { enabled: rumEnabled, monthlyGB: rumMonthlyGB, dailyGB: rumDailyGB, volumeBasis, requiredThroughputUnits, incrementalThroughputUnits, eventHubsLimitExceeded, eventHubsLimitExplanation },
     region: region?.label??scenario.region,
     regionId: normalizeFabricRegion(scenario.region),
@@ -164,7 +166,8 @@ export function calculateAutomatic(scenario: Scenario, vendor: 'Datadog' | 'Cora
       `All three entered signals are retained: ${baselineDailyGB} original GB/day and ${baselineMonthlyGB} GB per ${days}-day month.`,
       'Two Microsoft production examples supply sensitivity references: 23 CU-hours/1,000 GB (infrequent access) and 817 CU-hours/2,500 GB (continuous queries). Their ratios are extrapolated, not published sizing guarantees.',
       `New dedicated capacity has ${hours} active hours/month. Average reference CU demand gets 30% application-assumed headroom and rounds up to a listed F SKU, minimum F2. Existing shared capacity is not presumed free; pausing affects availability.`,
-      `Steady-state retained storage uses ${retentionDays} independent Fabric days for all signals and assumed 5:1 compression. Source ${vendor} retention is ${vendor==='Datadog'?scenario.retention:scenario.cxRetentionDays} days and does not change Fabric storage. Review like-for-like retention.`,
+      `Steady-state OneLake storage is original GB/day × ${retentionDays} total Fabric retention days ÷ ${compressionRatio} estimated compression. Source ${vendor} retention is ${vendor==='Datadog'?scenario.retention:scenario.cxRetentionDays} days and does not change Fabric storage. Review like-for-like retention.`,
+      `Recurring hot-cache footprint is original GB/day × ${hotDays} hot days ÷ ${compressionRatio} estimated compression. It is included in total retained storage, not priced separately, and does not change capacity sizing. Verify actual cache billing separately.`,
       scenario.dashboard==='fabric'?nativeDashboardAssumption:'Grafana Standard X1 uses 2 Standard Units and an assumed team of 5 active users. Service accounts and API keys count as users. No trial discount is assumed.',
       'Collector planning assumes one 0.5-vCPU/1-GiB active replica per 250 GB/day, at least one replica. The 250 GB/day threshold is an application assumption, not a benchmark. Compute is priced before shared free grants. Browser telemetry bypasses this Collector.',
       'Eventhouse uses the entered capacity window; no separately billed hot-cache line is added. No additional Eventhouse CU charge is added on top of dedicated capacity.',
@@ -207,16 +210,17 @@ export function calculateOneTimeLoad(scenario:Scenario,recurringUnits:number|nul
   const gb=enabled?Number(scenario.oneTimeLoadGB):0;
   const hours=Number(scenario.oneTimeLoadHours);
   const days=Number(scenario.days),retention=Number(scenario.fabricRetentionDays);
+  const compressionRatio=enabled?(parseNumber(scenario.fabricCompressionRatio)??0):1;
   const valid=Number.isFinite(gb)&&gb>=0&&gb<=1e12&&scenario.oneTimeLoadGB.trim()!==''&&Number.isFinite(hours)&&hours>0&&hours<=days*24
     &&Number.isFinite(days)&&days>=1&&days<=31&&Number.isInteger(retention)&&retention>=1&&retention<=3650;
-  if(enabled&&!valid) throw new Error('Enter valid load GB, a positive processing window within the billing month and valid Fabric retention days.');
+  if(enabled&&(!valid||compressionRatio<1)) throw new Error('Enter valid load GB, a positive processing window within the billing month, valid Fabric retention days and a compression factor of at least 1.');
   const region=regionalFabricPricing(scenario.region);
   const units=!enabled||gb===0?0:valid?capacity(gb*reference.continuousCUHoursPerGB/hours*reference.headroom):null;
   const combined=units===null||recurringUnits===null?null:recurringUnits+units;
   const peakCapacityUnits=combined!==null&&Number.isFinite(combined)&&combined>=0&&combined<=1024?combined:null;
   const inRange=units!==null&&(units===0||peakCapacityUnits!==null);
   const computeCost=!enabled||gb===0?0:valid&&inRange&&region?units!*hours*region.paygCUHour:null;
-  const retainedGB=gb/reference.compression;
+  const retainedGB=gb/compressionRatio;
   const storageMonthlyWhileRetained=!enabled||gb===0?0:valid&&region?.storageGBMonth!=null?retainedGB*region.storageGBMonth:null;
   const firstMonthStorage=!enabled||gb===0?0:storageMonthlyWhileRetained===null?null:storageMonthlyWhileRetained*Math.min(retention,days)/days;
   const complete=(!enabled||valid)&&computeCost!==null&&firstMonthStorage!==null;
@@ -226,7 +230,7 @@ export function calculateOneTimeLoad(scenario:Scenario,recurringUnits:number|nul
       'Illustrative setup estimate only; workbook formula alignment pending—source workbook required.',
       `${gb} one-time GB × 817/2500 reference CU-hours/GB × 1.3 assumed headroom ÷ ${hours} processing hours; rounded to a separate PAYG burst F SKU (minimum F2 for nonzero load). No second annual reservation; no recurring ingestion volume added.`,
       `Dedicated additional burst capacity runs concurrently with the recurring workload; aggregate peak budget ${peakCapacityUnits===null?'outside the supported 1024-CU aggregate planning range':`${peakCapacityUnits} CUs across separate capacities`}. No existing reserved spare headroom is assumed. The aggregate guard is conservative, not a single-SKU recommendation, measured peak throughput or a deployment guarantee.`,
-      `${retainedGB} GB retained using assumed 5:1 compression and ${scenario.fabricRetentionDays} Fabric retention days. Storage shown separately at the selected regional GB-month rate. First-month estimate conservatively assumes all data is present at month start, prorated only if retention expires during that month.`,
+      `Estimated retained GB = ${gb} uncompressed GB ÷ ${scenario.fabricCompressionRatio} compression factor. Storage uses ${scenario.fabricRetentionDays} total Fabric retention days at the selected regional GB-month rate. The first-month estimate assumes all data is present at month start and prorates if retention expires during that month. No separate hot-cache footprint is estimated for historical loads.`,
       'Storage can continue in later months until this finite load expires; the monthly-equivalent storage line is not included in perpetual recurring totals or savings. Transfer, ingestion pipeline/runtime, networking, validation and setup labor are excluded.',
       ...(!complete?['Estimate incomplete: invalid processing window, unavailable regional rate or aggregate peak beyond the supported reference range. Obtain a measured pilot/quote; no first-month total is calculated.']:[]),
     ]};

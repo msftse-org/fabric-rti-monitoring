@@ -11,7 +11,7 @@ test('source signals automatically price capacity, storage, Grafana and collecto
   assert.equal(result.automatic.capacitySKU, 'F2');
   assert.equal(result.target.complete, true);
   assert.equal(result.target.missing, 0);
-  assert.ok(Math.abs(result.target.total - (2 * 938 / 12 + .897 + 49.248 + 30 + 38.88)) < 1e-9);
+  assert.ok(Math.abs(result.target.total - (2 * 938 / 12 + 13 * 15 / 7 * .023 + 49.248 + 30 + 38.88)) < 1e-9);
   assert.match(result.automatic.basis, /not a Microsoft sizing formula/);
 });
 
@@ -70,6 +70,7 @@ test('retention basis affects automatic storage and invalid source usage cannot 
   assert.equal(calculateAutomatic(scenario).automatic.retentionDays, 15);
   assert.equal(calculateAutomatic(scenario, 'Coralogix').automatic.retentionDays, 15);
   scenario.fabricRetentionDays='3';
+  scenario.fabricHotDays='3';
   assert.equal(calculateAutomatic(scenario).automatic.retentionDays, 3);
   assert.equal(calculateAutomatic(scenario, 'Coralogix').automatic.retentionDays, 3);
   scenario.logsGB = '-1';

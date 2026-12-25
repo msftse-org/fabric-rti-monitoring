@@ -24,6 +24,7 @@ The sample provides several delivery surfaces over one telemetry store:
 | **Observability apps (optional)** | Rayfin + React + TypeScript | Compare familiar observability workflows | Unofficial Datadog, Coralogix, and groundcover mock apps |
 | **RTI On-Call app (optional)** | Rayfin + Fabric Functions + Activator | Compare on-call designs and author alerts | Simulated pages/schedules plus persistent, live Teams/email alert rules |
 | **Migration advisor (optional)** | Rayfin + React + Fabric Functions | Plan migration, compare costs live, generate OTel configuration, and review Datadog imports | Regional Fabric rates/reservations, retention and UI choices, one-time loads, Agent coexistence, and reviewed gauge dashboard/stopped-alert conversion |
+| **Standalone planning tools** | Public Azure App Service + React | Use the cost calculator and OTel configuration helper without deploying the solution | Browser-local planning, reviewed configurations, and exports without Fabric sign-in |
 | **AI agents (optional)** | Eventhouse/Grafana MCP + Agent Skills | Natural-language investigation | Queries and correlated evidence from the same telemetry |
 
 Core functionality includes:
@@ -39,6 +40,31 @@ Core functionality includes:
   six instrumented AKS microservices with continuous traffic.
 
 ---
+
+## Standalone Planning Tools
+
+Open the public [cost calculator](https://frti-planning-tools-qfyxvxwkn52co.azurewebsites.net/#cost/input)
+or [OTel configuration helper](https://frti-planning-tools-qfyxvxwkn52co.azurewebsites.net/#otel/input).
+No sign-in is required.
+
+The cost calculator and OTel configuration helper can run independently of the
+full sample. Visitors need no Fabric workspace, Azure account, or deployment.
+Calculations, imports, and configuration generation run in the browser; the
+credential-based Datadog connector remains in the protected Fabric advisor.
+
+To host only these tools in your own subscription, install the app dependencies,
+sign in with Azure CLI, select your subscription, and run:
+
+```shell
+npm ci --ignore-scripts --prefix apps
+bash scripts/deploy-planning-tools.sh
+```
+
+This creates a public HTTPS Linux B1 App Service in the separate
+`rg-frti-planning-tools` resource group in West US 3. **B1 hosting is billable.**
+It does not deploy or change Fabric, Eventhouse, AKS, or the existing demo.
+See [the standalone tools guide](docs/migration-advisor.md#standalone-public-calculator-and-otel-helper)
+for packaging, configuration, and pricing/sizing limitations.
 
 ## Prerequisites
 
@@ -292,6 +318,14 @@ an AKS bridge. The private demo needs an approved external network path, and
 its synthetic-only queries and dashboard must be adapted for real users.
 
 See the [RUM guide](docs/rum.md) for both the target and current paths.
+
+Telemetry from AWS can reach the same Eventhouse in two ways: from Amazon EKS
+with an OpenTelemetry Collector, or from CloudWatch Logs and Metrics through
+Data Firehose, Metric Streams, or a Lambda/ADOT collector with the CloudWatch
+receiver. Both land in Event Hubs or an OTel gateway, then Eventstream and the
+Eventhouse:
+
+![AWS ingestion: Option 1 sends OTLP from Amazon EKS through an OpenTelemetry Collector; Option 2 streams CloudWatch Logs and Metrics through Firehose or a Lambda/ADOT collector. Both reach Event Hubs or an OTel gateway, Fabric Eventstream and the Eventhouse.](docs/assets/aws-ingestion-architecture.png)
 
 ### Main Components
 

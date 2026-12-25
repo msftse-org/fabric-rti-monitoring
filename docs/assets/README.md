@@ -47,6 +47,11 @@ The final generation prompts are preserved in [image-prompts.md](image-prompts.m
 | Model Context Protocol | [`docs/favicon.svg`](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/favicon.svg) in the official Model Context Protocol repository. |
 | GitHub Copilot | [`copilot-24.svg`](https://github.com/primer/octicons/blob/main/icons/copilot-24.svg) from GitHub Primer Octicons (MIT). |
 
+`aws-ingestion-architecture.png` was generated with the GitHub Copilot CLI image
+generation tool (gpt-image). It illustrates two conceptual ways to bring AWS telemetry
+(Amazon EKS with an OpenTelemetry Collector, or CloudWatch Logs and Metrics) into the
+Eventhouse. It is not a deployed or validated path in this sample.
+
 The selected original SVGs are retained in `official/`. Each reference sheet
 (`reference-sheet`, `buffered-reference-sheet`, `aks-reference-sheet`, `consume-reference-sheet`) is an input to generation,
 created by placing the unmodified SVGs on a white canvas.

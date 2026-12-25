@@ -6,6 +6,7 @@
 *.local.yaml
 *.local.bicepparam
 infra/main.json
+infra/planning-tools-main.json
 infra/main.parameters.json
 output/
 __pycache__/
@@ -14,6 +15,7 @@ __pycache__/
 .gemini/settings.json
 .venv/
 node_modules/
+apps/**/dist-public/
 .terraform/
 *.tfstate
 *.tfstate.*

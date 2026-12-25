@@ -27,7 +27,9 @@ test('calculator controls preserve defaults and visibly disclose workbook, regio
   assert.match(html, /Verify against the Excel estimator/);
   assert.match(html, /7 hot \/ 30 total retention days, 7:1 compression/);
   assert.match(html, /screenshot reports 4 CUs .* advisor’s closest case returns F2/);
-  assert.match(html, /\$515\.62\/month .* \$260\.45\/month/);
+  assert.match(html, /\$515\.62\/month .* matching capacity and retained-storage assumptions/);
+  assert.match(html, /fabricHotDays<input[^>]*value="7"/);
+  assert.match(html, /fabricCompressionRatio<input[^>]*value="7"/);
   assert.match(html, /\$304\.22\/month, about 41% below its PAYG total/);
   assert.match(html, /reservations cover capacity, not storage/);
   assert.match(html, /value="westus3" selected/);
@@ -87,6 +89,9 @@ test('extracted calculator assumptions preserve on-screen and printed disclosure
   assert.match(printed, /First-month loaded storage/);
   assert.match(printed, /firstMonthStorage|day-one import assumption/);
   assert.match(printed, /fabricRetentionDays/);
+  assert.match(printed, /fabricHotDays/);
+  assert.match(printed, /fabricCompressionRatio/);
+  assert.match(printed, /27\.857 GB total retained.*13 GB hot cache/);
   assert.match(printed, /2026-11-25/);
   const paused = render(CalculatorPrintAssumptions, { result: null, scenario, labels, money });
   assert.match(paused, /Estimate paused/);

@@ -1,6 +1,7 @@
 export type Term = 'annual' | 'monthly' | 'demand';
 export const numericDefaults = {
-  retention:'15', fabricRetentionDays:'15', cxRetentionDays:'30', ddRetentionQuoteDays:'', cxQuoteRetentionDays:'',
+  retention:'15', fabricRetentionDays:'15', fabricHotDays:'7', fabricCompressionRatio:'7',
+  cxRetentionDays:'30', ddRetentionQuoteDays:'', cxQuoteRetentionDays:'',
   oneTimeLoadGB:'0', oneTimeLoadHours:'24',
   days:'30', hours:'720', grafanaHours:'720', logsGB:'10', eventBytes:'1000', indexPercent:'20',
   traceGB:'2', spanMillion:'2', metricGB:'1', hosts:'10', apmHosts:'5', indexedMetrics:'1000', ingestedMetrics:'0',
@@ -48,6 +49,13 @@ export function validateScenario(s: Scenario, vendor:'Datadog'|'Coralogix'='Data
     if(optional.has(key)&&!s[key].trim()) continue;
     if(!Number.isInteger(Number(s[key])) || Number(s[key])<1 || Number(s[key])>3650) errors[key]='Enter whole retention days between 1 and 3650.';
   }
+  const hotDays=Number(s.fabricHotDays);
+  if(!s.fabricHotDays.trim() || !Number.isInteger(hotDays) || hotDays<0 || hotDays>3650)
+    errors.fabricHotDays='Enter whole hot days between 0 and 3650.';
+  else if(!errors.fabricRetentionDays && hotDays>Number(s.fabricRetentionDays))
+    errors.fabricHotDays='Hot data days cannot exceed total Fabric retention.';
+  if(Number(s.fabricCompressionRatio)<1)
+    errors.fabricCompressionRatio='Enter a compression factor of at least 1 (no compression).';
   if(!(Number(s.oneTimeLoadHours)>0) || Number(s.oneTimeLoadHours)>Number(s.days)*24)
     errors.oneTimeLoadHours='Processing window must be greater than 0 and no longer than the billing month.';
   for (const prefix of ['log','trace'] as const) {

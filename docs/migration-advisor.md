@@ -31,6 +31,53 @@ an OTel Collector configuration, and suggestions are never applied automatically
 
 ## Run on the customer's computer
 
+### Standalone public calculator and OTel helper
+
+Hosted tools:
+[cost calculator](https://frti-planning-tools-qfyxvxwkn52co.azurewebsites.net/#cost/input)
+and [OTel configuration helper](https://frti-planning-tools-qfyxvxwkn52co.azurewebsites.net/#otel/input).
+These links can be shared directly with customers. Anyone who can reach the
+public HTTPS endpoint can use the tools without a sign-in or VPN; the links
+are not restricted to an invited organization.
+
+The planning tools also have an independent public build for Azure App Service.
+It includes the calculator, OTel configuration helper, local file imports, and
+exports/printing. Visitors do not need Fabric access or an Azure account. It
+does not include the credential-based Datadog migration connector, Fabric
+authentication, or browser telemetry.
+
+Build the public deployment package without deploying the RTI solution:
+
+```shell
+npm ci --ignore-scripts --prefix apps
+npm --prefix apps run build:planning-tools
+```
+
+The output is `output/planning-tools.zip`: static browser assets and a
+dependency-free Node.js 24 server. The hosting server only serves files; it
+does not receive calculator inputs or execute generated OTel configurations.
+Normal platform request/access logs are separate from application telemetry.
+Pricing snapshots and illustrative sizing limitations still apply.
+
+To deploy only these tools, sign in with Azure CLI, select the intended
+subscription, and run:
+
+```shell
+bash scripts/deploy-planning-tools.sh
+```
+
+This creates a dedicated `rg-frti-planning-tools` resource group, one B1 Linux
+App Service plan, and a public HTTPS Web App in West US 3. The plan incurs
+hosting charges. Set `AZURE_LOCATION` and `AZURE_RESOURCE_GROUP` to override
+those defaults, or `AZURE_SUBSCRIPTION_ID` to explicitly pin the subscription.
+No Fabric, Eventhouse, AKS, Container Apps, or source-system
+credentials are required. The existing protected Fabric advisor is preserved.
+The standalone infrastructure is in
+[`infra/planning-tools-main.bicep`](../infra/planning-tools-main.bicep);
+do not deploy the full solution template to host these tools.
+
+### Full advisor development
+
 To develop or build, use Node.js 22.12+ within the 22.x LTS line or Node.js
 24.x LTS (`^22.12.0 || ^24.0.0`). Planning is a static browser app; the optional
 migration connector runs in managed Fabric Functions, not a local Node server.
@@ -581,7 +628,8 @@ target totals using the selected regional Fabric rates and disclosed companion r
 | --- | --- |
 | Fabric compute | Microsoft's two production examples report 23 CU-hours for about 1,000 GB with infrequent access, and 817 CU-hours for 2,500 GB with continuous queries. The app extrapolates each CU-hour/GB ratio to the entered month, divides by full-month hours, adds 30% assumed headroom, and rounds up to an F2-F1024 capacity. |
 | Capacity bill | New dedicated capacity at the selected regional PAYG or one-year commitment rate. Reserved capacity remains a full commitment in shorter billing periods. This is not an allocation of existing shared capacity. No additional Eventhouse CU bill is added. |
-| Retained storage | Daily original GB × independent Fabric retention days ÷ an assumed 5:1 compression ratio × regional GB-month rate. This is steady-state storage, not just the first month's accumulated data. |
+| Retained storage | Daily original GB × total Fabric retention days ÷ estimated compression factor × regional GB-month rate. This is steady-state storage, not just the first month's accumulated data. The editable compression factor defaults to 7× and also applies to historical loads. |
+| Hot data | Daily original GB × hot days ÷ the same compression factor. Hot days default to 7 and can range from zero to total Fabric retention. The calculator shows this steady-state hot-cache footprint as a subset of retained storage, without adding a separate cache charge or changing capacity sizing. Review actual cache billing separately. |
 | Grafana, if selected | X1 at two Standard Units × USD 0.0342/unit-hour × full-month hours, plus an assumed five active users × USD 6/month. These remain reference-region assumptions, not regional Fabric rates. |
 | Collector compute | At least one assumed 0.5-vCPU/1-GiB replica, adding one replica per 250 GB/day. Full active compute uses USD 0.000024/vCPU-second and USD 0.000003/GiB-second, before shared subscription free grants. |
 

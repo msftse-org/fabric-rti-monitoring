@@ -20,7 +20,7 @@ SECRET_PATTERNS = [
 def main():
     errors = []
     files = [p for p in ROOT.rglob('*') if p.is_file()
-             and not set(p.relative_to(ROOT).parts) & {'.git', '__pycache__', 'output', '.venv', '.azure', '.terraform', 'node_modules', 'dist', '.temp'}
+             and not set(p.relative_to(ROOT).parts) & {'.git', '__pycache__', 'output', '.venv', '.azure', '.terraform', 'node_modules', 'dist', 'dist-public', '.temp'}
              and '.local.' not in p.name
              and p.relative_to(ROOT) != Path('.gemini/settings.json')
              and not p.name.endswith(('.tfvars', '.tfvars.json'))]

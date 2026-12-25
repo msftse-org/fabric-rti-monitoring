@@ -33,9 +33,10 @@ test('Datadog sessions produce an explicitly editable volume estimate and increm
   close(amount(result.datadog, 'rum'), 15);
   close(amount(result.target, 'rum-appinsights'), 4.6);
   close(amount(result.target, 'rum-eventhubs'), 21.9);
-  close(amount(result.target, 'rum-storage'), .0046);
+  const rumStorage = 2 / 30 * 15 / 7 * .023;
+  close(amount(result.target, 'rum-storage'), rumStorage);
   close(amount(result.target, 'rum-fabric'), 0);
-  close(result.target.total - baseline.target.total, 4.6 + 21.9 + .0046);
+  close(result.target.total - baseline.target.total, 4.6 + 21.9 + rumStorage);
   close(result.savings, result.datadog.total - result.target.total);
   assert.match(result.target.lines.find(line => line.id === 'rum-appinsights').formula, /no.*free/i);
   assert.match(result.target.lines.find(line => line.id === 'rum-eventhubs').formula, /0\.028.*million.*batch/i);
@@ -57,7 +58,7 @@ test('measured source volume takes precedence and sizing charges only the added 
   close(amount(result.target, 'rum-fabric'), (8 - 2) * 938 / 12);
   close(amount(result.target, 'rum-appinsights'), 23000);
   close(amount(result.target, 'rum-eventhubs'), 4 * .03 * 730);
-  close(amount(result.target, 'rum-storage'), 23);
+  close(amount(result.target, 'rum-storage'), 10000 / 30 * 15 / 7 * .023);
   close(result.target.total, result.target.lines.reduce((sum, line) => sum + line.amount, 0));
   assert.equal(result.automatic.collectorReplicas, baseline.automatic.collectorReplicas);
 
@@ -191,7 +192,7 @@ test('missing active RUM volume is not silently free', () => {
 });
 
 test('RUM storage retention assumptions distinguish the calculator from the shipped KQL and survive export', () => {
-  for (const [vendor, days, expectedStorage] of [['Datadog', 15, .069], ['Coralogix', 30, .138]]) {
+  for (const [vendor, days] of [['Datadog', 15], ['Coralogix', 30]]) {
     const scenario = defaultScenario();
     scenario.fabricRetentionDays=String(days);
     Object.assign(scenario, vendor === 'Datadog'
@@ -200,7 +201,7 @@ test('RUM storage retention assumptions distinguish the calculator from the ship
     const result = calculateAutomatic(scenario, vendor);
     const assumptions = result.automatic.assumptions.join('\n');
     assert.equal(result.automatic.retentionDays, days);
-    close(amount(result.target, 'rum-storage'), expectedStorage);
+    close(amount(result.target, 'rum-storage'), days / 7 * .023);
     assert.match(assumptions, new RegExp(`RUM storage.*${days} independent Fabric retention days`, 'i'));
     assert.match(assumptions, /fabric\/rum\.kql.*7.day/i);
     assert.match(assumptions, /like.for.like retention/i);
@@ -218,7 +219,7 @@ test('Coralogix RUM uses entered volume and a quote, or an all-in contract, with
   assert.equal(result.coralogix.complete, false);
   assert.equal(result.savings, null);
   close(amount(result.target, 'rum-appinsights'), 69);
-  close(amount(result.target, 'rum-storage'), .138);
+  close(amount(result.target, 'rum-storage'), 30 / 7 * .023);
 
   scenario.cxRumMonthlyCost = '40';
   scenario.cxQuoteRetentionDays = '30';

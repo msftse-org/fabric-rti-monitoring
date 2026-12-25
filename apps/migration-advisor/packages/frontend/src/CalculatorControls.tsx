@@ -28,9 +28,9 @@ export function CalculatorControls({scenario:s,vendor,onChange,field}:Props) {
     <p className="warning"><strong>{workbookAlignmentNotice}.</strong> Treat these as planning estimates—not a quote—until the checks below match the Excel formulas. The calculator currently uses illustrative published Eventhouse workload references.</p>
     <h4>Verify against the Excel estimator</h4>
     <ul className="workbook-verification">
-      <li><strong>Inputs and retention:</strong> The screenshot scenario is 8 GB/day, 7 hot / 30 total retention days, 7:1 compression, 100% active time and US East. This calculator has no separate hot-retention input and assumes 5:1 compression.</li>
+      <li><strong>Inputs and retention:</strong> The screenshot scenario is 8 GB/day, 7 hot / 30 total retention days, 7:1 compression, 100% active time and US East. The adjustable hot window and compression defaults match the screenshot inputs, not verified workbook formulas.</li>
       <li><strong>Capacity sizing:</strong> The screenshot reports 4 CUs at $0.18/CU-hour; the advisor’s closest case returns F2 (2 CUs). Reconcile the sizing formula, SKU rounding and active-hours basis.</li>
-      <li><strong>PAYG breakdown:</strong> Screenshot: $515.62/month ($513.92 capacity + $1.70 OneLake). Advisor: $260.45/month ($259.20 capacity + $1.25 storage). Compare with matching capacity and retained-storage assumptions.</li>
+      <li><strong>PAYG breakdown:</strong> Screenshot: $515.62/month ($513.92 capacity + $1.70 OneLake). Compare the advisor’s live estimate only after matching capacity and retained-storage assumptions.</li>
       <li><strong>Reservation:</strong> The screenshot shows $304.22/month, about 41% below its PAYG total. Verify the discount and whether storage is included; <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/fabric-capacity" target="_blank" rel="noreferrer">Fabric reservations cover capacity, not storage</a>.</li>
     </ul>
     <div className="field-grid">
@@ -41,7 +41,9 @@ export function CalculatorControls({scenario:s,vendor,onChange,field}:Props) {
         </select>
       </label>
       {field('hours','Active processing hours in this billing month. Fewer hours may require a larger illustrative SKU; zero hours cannot process nonzero recurring data.')}
-      {field('fabricRetentionDays','Independent target retention for all signals; 5:1 compression remains an unvalidated assumption. Does not change the source bill.')}
+      {field('fabricRetentionDays','Total target retention, including hot data. Does not change the source bill.')}
+      {field('fabricHotDays','Whole days of retained data estimated in hot cache, up to total Fabric retention. Use 0 for no hot cache. Not priced separately.')}
+      {field('fabricCompressionRatio','Divides original GB to estimate stored GB. Use 1 for no compression. Applies to recurring data and historical loads, not compute sizing.')}
       {field(vendor==='Datadog'?'retention':'cxRetentionDays',vendor==='Datadog'
         ?'Source indexed-log retention. Public tiers: 3, 7, 15 or 30 days; other days need a matching customer quote.'
         :'Source retention is quote-dependent, not proportional to days. Confirm that your quoted rates cover this retention.')}
@@ -78,6 +80,16 @@ export function CalculatorControls({scenario:s,vendor,onChange,field}:Props) {
       <p className="hint">Uses the same explicitly illustrative workload ratio and rounded SKU, not a validated ingestion benchmark. One-off compute and finite retained storage are shown separately; neither changes perpetual monthly savings.</p>
     </>}
   </section>;
+}
+
+export function StorageFootprint({automatic}:{automatic:ReturnType<typeof calculateAutomatic>['automatic']}) {
+  const {retainedGB, retentionDays, hotGB, hotDays, compressionRatio}=automatic;
+  return <p className="hint">
+    Recurring storage at steady state ({compressionRatio}× compression):
+    {' '}<strong>{retainedGB.toLocaleString()} GB total retained</strong> ({retentionDays} days),
+    including <strong>{hotGB.toLocaleString()} GB hot cache</strong> ({hotDays} days).
+    Only total retained storage is priced; no separate cache charge is estimated.
+  </p>;
 }
 
 export function OneTimeLoadSummary({result,money}:{result:ReturnType<typeof calculateAutomatic>;money:(value:number)=>string}) {
@@ -118,7 +130,8 @@ export function CalculatorPrintAssumptions({result,scenario,labels,money}:{resul
     <h2>Calculator assumptions</h2>
     <p>Region: {automatic.region} ({automatic.regionId}). Fabric pricing checked {automatic.pricing.checkedAt}: PAYG {automatic.pricing.paygCUHour===null?'quote required':`$${automatic.pricing.paygCUHour}/CU-hour`}; reservation {automatic.pricing.reservedCUYear===null?'quote required':`$${automatic.pricing.reservedCUYear}/CU-year`}; OneLake {automatic.pricing.storageGBMonth===null?'quote required':`$${automatic.pricing.storageGBMonth}/GB-month`}. {automatic.pricing.source}</p>
     <p>Fabric reservation: {scenario.fabricReservation?'one year, full annual commitment amortized over 12 months; unused hourly coverage lost':'PAYG'}. Dashboard: {scenario.dashboard==='fabric'?'native Fabric RTI Real-Time/KQL Dashboards':'Azure Managed Grafana'}. One-time load: {scenario.oneTimeLoadEnabled?'enabled, separately priced':'not included'}.</p>
-    <dl>{(['hours','fabricRetentionDays','retention','ddRetentionQuoteDays','cxRetentionDays','cxQuoteRetentionDays','oneTimeLoadGB','oneTimeLoadHours'] as NumberKey[]).map(key=><div key={key}><dt>{labels[key]}</dt><dd>{scenario[key]||'Not quoted'}</dd></div>)}</dl>
+    <dl>{(['hours','fabricRetentionDays','fabricHotDays','fabricCompressionRatio','retention','ddRetentionQuoteDays','cxRetentionDays','cxQuoteRetentionDays','oneTimeLoadGB','oneTimeLoadHours'] as NumberKey[]).map(key=><div key={key}><dt>{labels[key]}</dt><dd>{scenario[key]||'Not quoted'}</dd></div>)}</dl>
+    <StorageFootprint automatic={automatic}/>
     <OneTimeLoadSummary result={result} money={money}/>
   </>;
 }

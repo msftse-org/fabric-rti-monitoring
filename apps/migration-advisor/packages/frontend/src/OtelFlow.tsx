@@ -19,6 +19,7 @@ type Props = {
   settings: OtelSettings; onChange: (settings: OtelSettings) => void; vendor: Vendor;
   results: boolean; snapshot: OtelSettings | null; onGenerate: () => void; onEdit: () => void;
   inventoryAllowed: RefObject<boolean>;
+  destinationMode?: 'deployment' | 'manual';
 };
 
 function useTargetInventory({ settings, onChange, inventoryAllowed }: Props) {
@@ -38,7 +39,7 @@ function useTargetInventory({ settings, onChange, inventoryAllowed }: Props) {
 }
 
 export function OtelConfiguration(props: Props) {
-  const { settings, onChange, vendor, results, snapshot, onGenerate, onEdit } = props;
+  const { settings, onChange, vendor, results, snapshot, onGenerate, onEdit, destinationMode = 'deployment' } = props;
   const { status, loading, load, destinationRevision } = useTargetInventory(props);
   const [attempted, setAttempted] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<keyof OtelSettings, boolean>>>({});
@@ -87,7 +88,7 @@ export function OtelConfiguration(props: Props) {
         <label><input id="otel-mode-replace" type="radio" name="otel-mode" checked={settings.mode === 'replace'} onChange={() => update('mode', 'replace')}/>
           <span><strong>Replace with a new baseline</strong><small>Prepare a new local OTLP Collector configuration.</small></span></label>
       </fieldset>}
-      {(!nativeOnly || Object.keys(errors).length > 0) && <><DestinationInputs key={destinationRevision} settings={settings} field={field} status={status} loading={loading} load={load}/>
+      {(!nativeOnly || Object.keys(errors).length > 0) && <><DestinationInputs key={destinationRevision} settings={settings} field={field} status={status} loading={loading} load={load} destinationMode={destinationMode}/>
       <h3>Signals</h3>
       <fieldset className="otel-signals"><legend>Select signals to export</legend>
         {signals.map(signal => <label className="check" key={signal}><input id={`otel-${signal}`} type="checkbox" checked={settings[signal]} onChange={event => update(signal, event.target.checked)}/>{signal[0].toUpperCase() + signal.slice(1)}</label>)}
@@ -137,8 +138,8 @@ function AdvancedSettings({ settings, field, mixed, onAuth }: { settings: OtelSe
     </section>)}
   </details>;
 }
-function DestinationInputs({ settings, field, status, loading, load }: {
-  settings: OtelSettings; field: RenderField; status: string; loading: boolean; load: () => Promise<void>;
+function DestinationInputs({ settings, field, status, loading, load, destinationMode = 'deployment' }: {
+  settings: OtelSettings; field: RenderField; status: string; loading: boolean; load: () => Promise<void>; destinationMode?: 'deployment' | 'manual';
 }) {
   // Keep fields in their entry location throughout typing, including clearing a
   // known URI in details. Only an applied inventory load resets this section.
@@ -148,8 +149,8 @@ function DestinationInputs({ settings, field, status, loading, load }: {
     {status && <p className="otel-help" role="status">{status}</p>}
     {manual && <>{field('queryUri', 'KQL database query URI', 'HTTPS query origin, not an OTLP endpoint.')}{field('database', 'KQL database name')}</>}
     <details><summary>Edit destination</summary>
-      <button id="otel-load-targets" type="button" disabled={loading} aria-busy={loading} onClick={() => void load()}>{loading ? 'Loading destination…' : 'Refresh destination from RTI deployment'}</button>
-      <p className="otel-help">Reads a non-secret deployment inventory. Refresh replaces destination fields only.</p>
+      {destinationMode === 'deployment' ? <><button id="otel-load-targets" type="button" disabled={loading} aria-busy={loading} onClick={() => void load()}>{loading ? 'Loading destination…' : 'Refresh destination from RTI deployment'}</button>
+      <p className="otel-help">Reads a non-secret deployment inventory. Refresh replaces destination fields only.</p></> : <p className="otel-help">Enter your destination details locally. This public helper does not discover or connect to a Fabric deployment. Configure identity on the Collector host, never in this browser.</p>}
       {targetFields.filter(key => !manual || (key !== 'queryUri' && key !== 'database')).map(key => field(key, targetLabels[targetFields.indexOf(key)]))}
     </details>
   </section>;

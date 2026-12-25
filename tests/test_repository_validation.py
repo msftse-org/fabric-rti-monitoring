@@ -36,6 +36,7 @@ class RepositoryValidationTests(unittest.TestCase):
             for name in (
                 ".terraform/modules/example/main.tf",
                 ".azure/deployment-plan.md",
+                "apps/tools/dist-public/manifest.json",
                 "devenv.tfvars",
                 "devenv.tfvars.json",
                 "backend.local.hcl",
