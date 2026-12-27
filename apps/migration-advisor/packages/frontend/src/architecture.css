@@ -1,0 +1,166 @@
+.architecture {
+  --node-size: 72px;
+  --arrow-gap: 12px;
+  --diagram-radius: var(--panel-radius);
+  --option-radius: var(--field-radius);
+  --connector: color-mix(in srgb, var(--teal) 60%, var(--line));
+  padding-block: var(--section-space);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.architecture-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 32px;
+}
+
+.architecture-head .section-title { margin: 0; }
+
+.architecture-choices {
+  display: flex;
+  padding: 3px;
+  border-radius: calc(var(--option-radius) + 4px);
+  background: var(--wash);
+}
+
+.architecture-choices label {
+  display: grid;
+  position: relative;
+  flex: auto;
+  cursor: pointer;
+}
+
+.architecture-choices input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.architecture-choices span {
+  display: grid;
+  place-items: center;
+  border-radius: var(--option-radius);
+  padding: 8px clamp(8px, 1.25vw, 20px);
+  min-height: 40px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.architecture-choices label:hover span { color: var(--teal); }
+.architecture-choices input:checked + span { color: var(--paper); background: var(--ink); }
+.architecture-choices input:focus-visible + span { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+.architecture-diagram {
+  margin: 0;
+  border-radius: var(--diagram-radius);
+  background: var(--wash);
+  overflow: hidden;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.architecture-diagram ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: clamp(40px, 5vw, 68px) 2%;
+  list-style: none;
+
+}
+
+.architecture-diagram li {
+  position: relative;
+  text-align: center;
+  font-size: 14px;
+}
+
+.architecture-diagram strong { color: var(--ink); font-weight: 600; }
+.architecture-diagram li strong { display: block; font-size: 16px; margin-bottom: 2px; }
+
+.architecture-node {
+  display: grid;
+  place-items: center;
+  width: var(--node-size);
+  height: var(--node-size);
+  margin: 0 auto 16px;
+  border-radius: var(--diagram-radius);
+  background: var(--paper);
+  color: var(--teal);
+}
+
+/* Connect adjacent icons independent of label length. */
+.architecture-diagram li:not(:last-child)::before,
+.architecture-diagram li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--node-size) / 2);
+  right: calc(-50% + var(--node-size) / 2 + var(--arrow-gap));
+}
+
+.architecture-diagram li:not(:last-child)::before {
+  width: calc(100% - var(--node-size) - 2 * var(--arrow-gap));
+  border-top: 1px solid var(--connector);
+}
+
+.architecture-diagram li:not(:last-child)::after {
+  width: 6px;
+  height: 6px;
+  border: solid var(--connector);
+  border-width: 1px 1px 0 0;
+  transform: translateY(-42%) rotate(45deg);
+}
+
+.architecture-diagram figcaption {
+  padding-block: 24px;
+  margin-inline: 4%;
+  border-top: 1px solid var(--line);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+@media screen and (max-width: 900px) {
+  .architecture { --node-size: 54px; --arrow-gap: 7px; }
+  .architecture-head { margin-bottom: 20px; }
+  .architecture-choices { width: 100%; }
+  .architecture-choices span { min-height: 44px; }
+  .architecture-diagram ol { grid-template-columns: 1fr; gap: 36px; padding: 24px; }
+  .architecture-diagram li {
+    display: grid;
+    grid-template-columns: var(--node-size) minmax(0, 1fr);
+    column-gap: 18px;
+    align-items: start;
+    text-align: left;
+  }
+  .architecture-node { grid-row: 1 / 3; margin: 0; }
+  .architecture-node img, .architecture-node svg { width: 30px; height: 30px; }
+  .architecture-diagram li strong { align-self: end; }
+  .architecture-diagram li:not(:last-child)::before,
+  .architecture-diagram li:not(:last-child)::after {
+    top: auto;
+    left: calc(var(--node-size) / 2);
+    bottom: calc(var(--arrow-gap) - 36px);
+  }
+  .architecture-diagram li:not(:last-child)::before {
+    width: auto;
+    top: calc(var(--node-size) + var(--arrow-gap));
+    border-top: none;
+    border-left: 1px solid var(--connector);
+  }
+  .architecture-diagram li:not(:last-child)::after { transform: translateX(-42%) rotate(135deg); }
+  .architecture-diagram figcaption { margin-inline: 24px; }
+  .architecture-diagram figcaption strong { display: block; margin-bottom: 6px; }
+}
+
+@media (forced-colors: active) {
+  .architecture-choices input:checked + span { outline: 2px solid Highlight; }
+  .architecture-choices input:focus-visible + span { outline: 3px double Highlight; }
+}

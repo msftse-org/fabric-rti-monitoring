@@ -47,6 +47,11 @@ Open the public [cost calculator](https://frti-planning-tools-qfyxvxwkn52co.azur
 or [OTel configuration helper](https://frti-planning-tools-qfyxvxwkn52co.azurewebsites.net/#otel/input).
 No sign-in is required.
 
+The standalone build opens with **RTI Monitor**, a guided tour of a checkout
+failure across metrics, traces, and logs. Visitors can compare three ingestion
+paths, print a two-page solution brief, and follow the steps to run a pilot.
+The existing calculator and OTel links open their respective tools directly.
+
 The cost calculator and OTel configuration helper can run independently of the
 full sample. Visitors need no Fabric workspace, Azure account, or deployment.
 Calculations, imports, and configuration generation run in the browser; the

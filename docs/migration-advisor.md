@@ -46,6 +46,29 @@ exports/printing. Visitors do not need Fabric access or an Azure account. It
 does not include the credential-based Datadog migration connector, Fabric
 authentication, or browser telemetry.
 
+The public build opens on the RTI Monitor overview at `/`. Use `#tour` for the
+checkout investigation, `#architecture` for the direct, buffered, and browser
+RUM paths, or `#get-started` for the pilot. **Print solution brief** renders
+the selected screenshot and architecture on two A4 pages. The printed links
+point to the public tools and repository guides so they work outside the
+preview server. The calculator has its own report.
+
+![RTI Monitor showing the timing of a failed checkout request](assets/planning-tools/overview.png)
+
+View the [mobile overview](assets/planning-tools/mobile.png),
+[checkout investigation](assets/planning-tools/tour.png),
+[architecture](assets/planning-tools/architecture.png),
+[calculator](assets/planning-tools/calculator.png), or
+[Collector setup](assets/planning-tools/setup.png). The screenshots use the
+default sample values.
+
+The three WebP screenshots under `packages/frontend/src/previews` show the
+[optional demo app](mock-apps.md) with synthetic checkout traffic. They follow
+one incident from an error spike to a payment trace and a PostgreSQL deadlock.
+When refreshing them, use the same time window and trace across views and
+update the captions in `PublicSite.tsx` to match. The separate
+[60-request pilot](demo-guide.md) has its own validation counts.
+
 Build the public deployment package without deploying the RTI solution:
 
 ```shell
@@ -58,6 +81,20 @@ dependency-free Node.js 24 server. The hosting server only serves files; it
 does not receive calculator inputs or execute generated OTel configurations.
 Normal platform request/access logs are separate from application telemetry.
 Pricing snapshots and illustrative sizing limitations still apply.
+
+For local development after installing dependencies, run
+`npm --prefix apps run -w @rti-mock/migration-advisor-frontend dev -- --mode public`
+and open `http://localhost:5185/`. To check the packaged frontend against the
+public host after building, run this from the repository root.
+
+```shell
+node --input-type=module -e "import { createPlannerServer } from './apps/planning-tools/server.mjs'; createPlannerServer('./apps/migration-advisor/packages/frontend/dist-public').listen(5187,'127.0.0.1');"
+```
+
+In another terminal with Playwright and Chromium available, run
+`node --test apps/migration-advisor/packages/frontend/test/browser/public-tools.mjs`.
+The browser test uses `http://127.0.0.1:5187` by default. Set `PLAYWRIGHT_MODULE`
+to the Playwright module path if it is installed outside the repository.
 
 To deploy only these tools, sign in with Azure CLI, select the intended
 subscription, and run:

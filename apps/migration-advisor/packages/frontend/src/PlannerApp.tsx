@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
+import type { PublicSiteProps } from './PublicSite';
 import { ArrowRight, BookOpen, Cable, Check, Download, FileUp, ListFilter, Map, Menu, Moon, Printer, Save, Search, Scale, Sun, X } from 'lucide-react';
 import { features, featuresForVendor, filterFeatures, initialPlan, planCounts } from './catalog';
 import type { Choice, Plan, Vendor } from './catalog';
@@ -22,10 +23,17 @@ import { focusInvalid } from './flow';
 import { VendorImport } from './VendorImport';
 import { CalculatorAssumptions, CalculatorControls, CalculatorPrintAssumptions, LiveCostPreview, OneTimeLoadSummary, StorageFootprint } from './CalculatorControls';
 import { parsePublicFlowRoute, routeHash } from './flow';
+import { EstimateSummary } from './EstimateSummary';
 import { PublicScope } from './PublicScope';
 
 const moneyFormatter=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=(n:number)=>moneyFormatter.format(roundMoney(n));
+const shortLabels: Partial<Record<NumberKey, string>> = {
+  logsGB: 'Logs', traceGB: 'Traces', metricGB: 'Metrics',
+  hosts: 'Infrastructure hosts', apmHosts: 'APM hosts', hours: 'Active hours per month',
+  fabricRetentionDays: 'Fabric retention (days)', retention: 'Datadog log retention (days)',
+  cxRetentionDays: 'Coralogix retention (days)',
+};
 const labels:Record<NumberKey,string> = {
   retention:'Datadog indexed-log retention · days',fabricRetentionDays:'Total Fabric retention (days)',fabricHotDays:'Hot data (days)',fabricCompressionRatio:'Estimated Data Compression (x times)',cxRetentionDays:'Coralogix source retention · days',ddRetentionQuoteDays:'Datadog quoted retention · days',cxQuoteRetentionDays:'Coralogix quoted retention · days',oneTimeLoadGB:'One-time load · uncompressed GB',oneTimeLoadHours:'One-time processing window · hours',
   days:'Billing days / month',hours:'Fabric active hours/month',grafanaHours:'Grafana hosting hours/month',logsGB:'Logs · uncompressed GB/day',eventBytes:'Average log event size · bytes',indexPercent:'Logs indexed · %',traceGB:'Traces · GB/day',spanMillion:'Indexed spans · million/month',metricGB:'Metrics · GB/day',hosts:'Infrastructure · host-months',apmHosts:'APM · host-months',indexedMetrics:'Indexed custom metrics · avg series',ingestedMetrics:'Explicit billable ingested metrics · avg series',
@@ -65,13 +73,14 @@ function CostStack({name,data,onEditRate,projection=false}:{name:string;data:Sta
 }
 // The local planner is shared by both entry points. The protected Fabric entry
 // supplies its migration workflow; the public entry never imports that module.
-export function PlannerApp({telemetryConfigured=false,publicTools=false,migrationWorkflow}:{telemetryConfigured?:boolean;publicTools?:boolean;migrationWorkflow?:ReactNode}={}) {
+export function PlannerApp({telemetryConfigured=false,publicSite:PublicSite,migrationWorkflow}:{telemetryConfigured?:boolean;publicSite?:ComponentType<PublicSiteProps>;migrationWorkflow?:ReactNode}={}) {
+  const publicTools = !!PublicSite;
   const {route,navigate,hash}=useFlowRoute(publicTools?parsePublicFlowRoute:undefined);
   const view=route.view;
   useEffect(()=>{
     // Normalize only the hash that produced this render. A newer navigation
     // must not be overwritten by a pending effect from the previous screen.
-    if(publicTools&&hash!==routeHash(route)&&window.location.hash===hash)navigate(route,true);
+    if(publicTools&&hash&&hash!==routeHash(route)&&window.location.hash===hash)navigate(route,true);
   },[publicTools,hash,route,navigate]);
   const setView=(view:typeof route.view)=>{
     navigate({view,step:'input'});
@@ -85,6 +94,7 @@ export function PlannerApp({telemetryConfigured=false,publicTools=false,migratio
   const [legacyTotals,setLegacyTotals]=useState(false);
   const [costSnapshot,setCostSnapshot]=useState<string|null>(null);
   const [otelSnapshot,setOtelSnapshot]=useState<OtelSettings|null>(null);
+  const [showLedger, setShowLedger] = useState(false);
   const [costAttempted,setCostAttempted]=useState(false);
   const [theme,setTheme]=useState<'light'|'dark'>(()=>{
     try{const saved=localStorage.getItem('migration-advisor-theme');if(saved==='light'||saved==='dark')return saved;}catch{/* Browser storage is optional. */}
@@ -193,13 +203,14 @@ export function PlannerApp({telemetryConfigured=false,publicTools=false,migratio
   },[view,route.step,resultReady,navigate,comparison.method]);
   useLayoutEffect(()=>{
     if(view!=='cost'&&view!=='otel')return;
+    if(publicTools&&!pendingRateFocus.current)return;
     window.scrollTo({top:0,behavior:'instant'});
     document.querySelector<HTMLElement>('[data-flow-heading]')?.focus({preventScroll:true});
     if(view==='cost'&&route.step==='input'&&pendingRateFocus.current){
       focusInvalid(`input-${pendingRateFocus.current}`);
       pendingRateFocus.current=null;
     }
-  },[view,route.step]);
+  },[view,route.step,publicTools]);
   function continueCost(){
     setCostAttempted(true);
     if(!costValid){
@@ -218,7 +229,7 @@ export function PlannerApp({telemetryConfigured=false,publicTools=false,migratio
   const selected=activeFeatures.find(f=>f.id===inspector);
   const setChoice=(id:string,update:Partial<Choice>)=>setPlan(p=>({...p,[id]:{...p[id],...update}}));
   const update=<K extends keyof Scenario>(key:K,value:Scenario[K])=>{setCostAttempted(true);setScenario(s=>({...s,[key]:value}));};
-  const field=(key:NumberKey,hint?:string,prefix='input')=><label className="field" key={key} htmlFor={`${prefix}-${key}`}><span id={`${prefix}-label-${key}`}>{labels[key]}</span><input id={`${prefix}-${key}`} inputMode="decimal" type="text" value={scenario[key]} placeholder={key==='rumMonthlyGB'?'Optional · estimate from sessions':'Quote required'} aria-labelledby={`${prefix}-label-${key}`} aria-invalid={costAttempted&&!!errors[key]} aria-describedby={costAttempted&&errors[key]?`${prefix}-error-${key}`:hint?`hint-${key}`:undefined} onChange={e=>update(key,e.target.value)}/>{costAttempted&&errors[key]?<small className="field-error" id={`${prefix}-error-${key}`}>{errors[key]}</small>:hint?<small id={`hint-${key}`}>{hint}</small>:null}</label>;
+  const field=(key:NumberKey,hint?:string,prefix='input')=><label className="field" key={key} htmlFor={`${prefix}-${key}`}><span id={`${prefix}-label-${key}`}>{publicTools ? shortLabels[key] ?? labels[key] : labels[key]}</span><input id={`${prefix}-${key}`} inputMode="decimal" type="text" value={scenario[key]} placeholder={key==='rumMonthlyGB'?'Optional · estimate from sessions':'Quote required'} aria-labelledby={`${prefix}-label-${key}`} aria-invalid={costAttempted&&!!errors[key]} aria-describedby={costAttempted&&errors[key]?`${prefix}-error-${key}`:hint?`hint-${key}`:undefined} onChange={e=>update(key,e.target.value)}/>{costAttempted&&errors[key]?<small className="field-error" id={`${prefix}-error-${key}`}>{errors[key]}</small>:hint?<small id={`hint-${key}`}>{hint}</small>:null}</label>;
   const toggle=(key:keyof Scenario,label:string)=> <label className="check" key={key}><input type="checkbox" checked={scenario[key]===true} onChange={e=>setScenario(s=>({...s,[key]:e.target.checked}))}/>{label}</label>;
   const select=(key:keyof Scenario,label:string,options:[string,string][],list=false)=><label className="field"><span>{label}</span><select value={String(scenario[key])} onChange={e=>setScenario(s=>{
     const next={...s,[key]:e.target.value};
@@ -237,26 +248,27 @@ export function PlannerApp({telemetryConfigured=false,publicTools=false,migratio
   function save() {try{localStorage.setItem('migration-advisor-v1',JSON.stringify(exportDocument(vendor,plan,scenario,otelSettings,comparison)));setMessage('Saved on this browser only. Shared-device users should clear the saved plan.');}catch(e){setMessage(`Save failed: ${(e as Error).message}`);} }
   const sourceCost=costs?(vendor==='Datadog'?costs.datadog:costs.coralogix):null;
   const editRate=(id:string)=>{const key=rateField(id);if(comparison.method==='usage'){if(key)focusInvalid(`input-${key}`);}else{pendingRateFocus.current=key??null;navigate({view:'cost',step:'input'});}};
-  return <div className="app" id="map">
-    <a href="#main" className="skip" onClick={event=>{event.preventDefault();document.getElementById('main')?.focus();}}>Skip to workspace</a>
-    {navOpen&&<button className="nav-backdrop" aria-label="Close navigation" tabIndex={-1} onClick={closeNavigation}/>}
-    <aside ref={railRef} id="workspace-navigation" className={`sidebar${navOpen?' sidebar-open':''}`} role={navOpen?'dialog':undefined} aria-modal={navOpen?true:undefined} aria-label="RTI navigation">
-      <a className="brand" href={publicTools?'#cost/input':'#map'} aria-label={publicTools?'RTI planning tools, cost calculator':'RTI Migration advisor, migration map'} onClick={()=>{setNavOpen(false);requestAnimationFrame(()=>document.querySelector<HTMLElement>('.workspace-head h1')?.focus({preventScroll:true}));}}><span className="brand-mark">{publicTools?<Scale size={22}/>:<Map size={22}/>}</span><span>RTI</span></a>
-      <button className="drawer-close icon-button" aria-label="Close navigation" onClick={closeNavigation}><X size={18}/></button>
-      <nav aria-label="Workspace">{([['map','Migration map',Map],['cost','Cost comparison',Scale],['otel','OTel configuration',Cable],['sources','Sources & scope',BookOpen]] as const).filter(([id])=>!publicTools||id!=='map').map(([id,label,Icon])=><button key={id} id={`nav-${id}`} title={label} className={view===id?'nav-button active':'nav-button'} aria-current={view===id?'page':undefined} onClick={()=>{setNavOpen(false);setView(id);}}><Icon size={18}/><span>{label}</span></button>)}</nav>
-      <div className="sidebar-note">Local<br/>planner</div>
-    </aside>
-    <div className="workspace" inert={navOpen?true:undefined}>
-      <header className="topbar">
-        <button ref={menuRef} className="icon-button menu-toggle" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={navOpen} onClick={()=>setNavOpen(true)}><Menu size={18}/></button>
-        <nav aria-label="Breadcrumb"><ol className="breadcrumb"><li>{publicTools?'RTI planning tools':'RTI Migration advisor'}</li><li aria-current="page">{view==='map'?'Migration map':view==='cost'?'Cost comparison':view==='otel'?'OTel configuration':'Sources & scope'}</li></ol></nav>
-        <span className="topbar-status"><Check size={13}/>{telemetryConfigured?'Browser telemetry configured':'Local-only'}</span>
-        <button className="icon-button theme-toggle" aria-label={`Switch to ${theme==='dark'?'light':'dark'} theme`} title={`Switch to ${theme==='dark'?'light':'dark'} theme`} onClick={()=>setTheme(t=>t==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button>
+  const publicUsage = publicTools && comparison.method === 'usage';
+  function reviewLedger() {
+    setShowLedger(true);
+    requestAnimationFrame(() => {
+      const heading = document.querySelector<HTMLElement>('#cost-live-results h2');
+      heading?.focus({preventScroll:true});
+      heading?.scrollIntoView({block:'start'});
+    });
+  }
+  const vendorSwitch = <div className="vendor-switch" role="group" aria-label="Source vendor">{(['Datadog','Coralogix'] as Vendor[]).map(v=><button key={v} type="button" aria-pressed={vendor===v} onClick={()=>{if(v!==vendor){setVendor(v);setCostSnapshot(null);setOtelSnapshot(null);setCostAttempted(false);setView(view);}}}>{v}</button>)}</div>;
+  const workspace = <main id="main" className={publicTools?'site-width':undefined} tabIndex={-1}>
+      {!publicTools&&<p className="app-disclaimer">Cost and OTel tools are planning only. Datadog migration creates new Fabric items only after preview and explicit Apply confirmation. Cost projections are illustrative, not quotes or validated capacity sizing. {telemetryConfigured?'Browser telemetry is configured: fixed page views and load timings are sent, never calculator inputs, keys or files.':'Browser telemetry is off unless configured at build time.'}</p>}
+      <header className="workspace-head">
+        {publicTools ? <div>
+          <h1 tabIndex={-1}>{view==='cost'?'Cost calculator':view==='otel'?'OpenTelemetry setup':'Sources & privacy'}</h1>
+          {view==='cost'&&<p>Compare monthly costs using sample data or your own usage.</p>}
+          {view==='otel'&&<p>Plan a Fabric connection without changing your systems.</p>}
+        </div> : <div><h1 tabIndex={-1}>{view==='map'?'Migration map':view==='cost'?'Cost comparison':view==='otel'?'OTel configuration':'Sources & scope'}</h1><p>{view==='map'?'Record what needs to move. Decide what needs to change.':view==='cost'?'Estimate monthly costs from source usage.':view==='otel'?'Prepare a Collector configuration for Fabric.':'Evidence, assumptions and boundaries of this planning tool.'}</p></div>}
+        {(view==='map'||showResults||view==='cost')&&<div className="toolbar"><button onClick={exportJSON}><Download size={16}/>Export JSON</button><button onClick={()=>window.print()}><Printer size={16}/>Print report</button></div>}
       </header>
-      <main id="main" tabIndex={-1}>
-      <p className="app-disclaimer">{publicTools?'Public, local-only cost and OTel planning tools. No login is required; no credentials are collected and nothing is applied to source systems or Fabric.':'Cost and OTel tools are planning only. Datadog migration creates new Fabric items only after preview and explicit Apply confirmation.'} Cost projections are illustrative, not quotes or validated capacity sizing. {publicTools?'Inputs and imported files stay in this browser. No browser telemetry is collected.':telemetryConfigured?'Browser telemetry is configured: fixed page views and load timings are sent, never calculator inputs, keys or files.':'Browser telemetry is off unless configured at build time.'}</p>
-      <header className="workspace-head"><div><h1 tabIndex={-1}>{view==='map'?'Migration map':view==='cost'?'Cost comparison':view==='otel'?'OTel configuration':'Sources & scope'}</h1><p>{view==='map'?'Record what needs to move. Decide what needs to change.':view==='cost'?'Estimate monthly costs from source usage.':view==='otel'?'Prepare a Collector configuration for Fabric.':'Evidence, assumptions and boundaries of this planning tool.'}</p></div>{(view==='map'||showResults||view==='cost')&&<div className="toolbar"><button onClick={exportJSON}><Download size={16}/>Export JSON</button><button onClick={()=>window.print()}><Printer size={16}/>Print report</button></div>}</header>
-      <div className="context-bar"><div className="vendor-switch" role="group" aria-label="Source vendor">{(['Datadog','Coralogix'] as Vendor[]).map(v=><button key={v} aria-pressed={vendor===v} onClick={()=>{if(v!==vendor){setVendor(v);setCostSnapshot(null);setOtelSnapshot(null);setCostAttempted(false);setView(view);}}}>{v}</button>)}</div><span className="context-target"><ArrowRight size={16}/>{scenario.dashboard==='fabric'?'Fabric Eventhouse + native RTI dashboards':'Azure Managed Grafana + Fabric Eventhouse'}</span><span className="manual-label">{view==='map'&&vendor==='Datadog'?'Manual register · opt-in creates':'Local planning'}</span></div>
+      {!publicTools&&<div className="context-bar">{vendorSwitch}<span className="context-target"><ArrowRight size={16}/>{scenario.dashboard==='fabric'?'Fabric Eventhouse + native RTI dashboards':'Azure Managed Grafana + Fabric Eventhouse'}</span><span className="manual-label">{view==='map'&&vendor==='Datadog'?'Manual register · opt-in creates':'Local planning'}</span></div>}
       {view==='otel'&&<OtelConfiguration settings={otelSettings} onChange={next=>{inventoryAllowed.current=false;setOtelSettings(next);setOtelSnapshot(null);}} vendor={vendor} results={showResults} snapshot={otelSnapshot} onGenerate={()=>{setOtelSnapshot({...otelSettings});navigate({view:'otel',step:'results'});}} onEdit={()=>navigate({view:'otel',step:'input'})} inventoryAllowed={inventoryAllowed} destinationMode={publicTools?'manual':'deployment'}/>}
       {view==='map'&&<>
         {vendor==='Datadog'&&migrationWorkflow}
@@ -273,16 +285,30 @@ export function PlannerApp({telemetryConfigured=false,publicTools=false,migratio
         </div>
       </>}
       {view==='cost'&&<>
-        <div className="flow-page">
+        <div className={publicUsage?'cost-planner':'flow-page'}>
           {(!showResults||comparison.method==='usage')&&<form className="inputs flow-inputs" aria-label="Customer cost inputs" onSubmit={event=>{event.preventDefault();continueCost();}}>
-            <h2 data-flow-heading tabIndex={-1}>{comparison.method==='usage'?'Estimate from usage':'Saved monthly totals'}</h2>
+            {publicTools ? <div className="usage-heading">
+              <h2 data-flow-heading tabIndex={-1}>{publicUsage?'Current usage':'Saved monthly totals'}</h2>
+              {vendorSwitch}
+            </div> : <h2 data-flow-heading tabIndex={-1}>{comparison.method==='usage'?'Estimate from usage':'Saved monthly totals'}</h2>}
             {legacyTotals&&<fieldset className="method-choice"><legend>Restored comparison method</legend>{([['totals','Use saved monthly totals'],['usage','Estimate from usage']] as const).map(([method,label])=><label className="check" key={method}><input type="radio" name="comparison-method" checked={comparison.method===method} onChange={()=>{setComparison(c=>({...c,method}));setCostAttempted(false);}}/>{label}</label>)}</fieldset>}
             {comparison.method==='totals'?<><p className="flow-help">Legacy monthly totals are preserved for viewing only. Switch to usage for a new automatic planning estimate.</p><dl className="totals-summary"><div><dt>{vendor} saved monthly total</dt><dd>{comparison.sourceMonthly||'Unknown'} USD</dd></div><div><dt>Saved target monthly total</dt><dd>{comparison.targetMonthly||'Unknown'} USD</dd></div></dl></>:<>
+            {publicTools ? <>
+              <p className="hint">Use uncompressed GB per day{vendor==='Datadog'?' and monthly billable hosts':''}.</p>
+              <div className="field-grid daily-volume" role="group" aria-label="Uncompressed volume in GB per day">{field('logsGB')}{field('traceGB')}{field('metricGB')}</div>
+              {vendor==='Datadog' ? <div className="field-grid">{field('hosts')}{field('apmHosts')}</div> :
+                <p className="hint">Enter Coralogix rates under Advanced source assumptions.</p>}
+              <details className="usage-import">
+                <summary>Import {vendor} usage or billing data</summary>
+                <VendorImport vendor={vendor} scenario={scenario} onApply={applyImport}/>
+              </details>
+            </> : <>
             <VendorImport vendor={vendor} scenario={scenario} onApply={applyImport}/>
             <p className="flow-help">Edit usage and assumptions to recalculate immediately. The recurring Azure + Fabric estimate appears below; no submission is required. Blank or invalid inputs pause the estimate rather than showing stale results.</p>
             <LiveCostPreview result={costs} vendor={vendor} money={money}/>
             <div className="field-grid">{field('logsGB')}{field('traceGB')}{field('metricGB')}{vendor==='Datadog'&&<>{field('hosts')}{field('apmHosts')}</>}</div>
-            <CalculatorControls scenario={scenario} vendor={vendor} field={field} onChange={patch=>{setCostAttempted(true);setScenario(s=>({...s,...patch}));}}/>
+            </>}
+            <CalculatorControls compact={publicTools} scenario={scenario} vendor={vendor} field={field} onChange={patch=>{setCostAttempted(true);setScenario(s=>({...s,...patch}));}}/>
             <details className="rum-usage"><summary>Real user monitoring (optional)</summary>
               {toggle(vendor==='Datadog'?'rum':'cxRum',`Include ${vendor} RUM usage`)}
               {(vendor==='Datadog'?scenario.rum:scenario.cxRum)&&<>
@@ -303,7 +329,7 @@ export function PlannerApp({telemetryConfigured=false,publicTools=false,migratio
                 <p className="hint">Browser SDK → Application Insights → Azure Monitor diagnostic settings → Event Hubs → Fabric Eventhouse. This is browser telemetry, not full RUM or session replay. The five assumed Application Insights categories currently have no separate export charge; variable Event Hubs ingress event charges are excluded. <Citation id="appinsights-export"/> <Citation id="appinsights-export-categories"/></p>
               </>}
             </details>
-            <p className="warning">The target range uses illustrative Microsoft workload examples, not a validated GB-to-Fabric sizing formula. Actual costs can fall outside the range; validate with a representative workload.</p>
+            {!publicTools&&<p className="warning">The target range uses illustrative Microsoft workload examples, not a validated GB-to-Fabric sizing formula. Actual costs can fall outside the range; validate with a representative workload.</p>}
             <details className="advanced-assumptions"><summary>Advanced source assumptions</summary>
             <div className="field-grid">{field('days')}</div>
             <h3>Billing basis</h3>{select('term','Comparison term (Datadog list basis)',[['annual','Annual commitment'],['monthly','Month-to-month'],['demand','On-demand']],true)}<p className="hint">All outputs are USD per selected billing month. Azure and Coralogix quotes must match this term and region. Host/user/seat-months are monthly quantities, not day-prorated.</p>
@@ -319,11 +345,17 @@ export function PlannerApp({telemetryConfigured=false,publicTools=false,migratio
             </>}
             {costAttempted&&!valid&&<details open><summary>Correct invalid assumptions</summary><p className="hint">Includes saved values for disabled options or the other vendor.</p>{Object.keys(errors).filter(key=>key!=='region').map(key=>field(key as NumberKey,undefined,'correction'))}</details>}
             </details></>}
-            {costAttempted&&!costValid&&<p className="field-error" role="alert">Check the highlighted inputs before continuing. Any invalid advanced assumptions have been expanded.</p>}
+            {costAttempted&&!costValid&&<p className="field-error" role="alert">Check the highlighted inputs before continuing. Review advanced assumptions for any additional errors.</p>}
             {comparison.method==='totals'&&<div className="flow-next"><button id="cost-next" className="primary-button" type="submit">View comparison <ArrowRight size={16}/></button></div>}
           </form>}
-          {comparison.method==='usage'&&!valid&&<p className="warning" role="status">Estimate paused. Enter valid values in the highlighted inputs; no stale totals or savings are displayed.</p>}
-          {(showResults||comparison.method==='usage'&&valid)&&<section id="cost-live-results" className="reconciliation flow-results" aria-label="Current cost comparison">
+          {publicUsage&&<EstimateSummary result={costs} vendor={vendor} money={money} onReview={reviewLedger}/>}
+          {comparison.method==='usage'&&!publicTools&&!valid&&<p className="warning" role="status">Estimate paused. Enter valid values in the highlighted inputs; no stale totals or savings are displayed.</p>}
+          {publicUsage&&valid&&<button className="ledger-toggle" aria-expanded={showLedger||showResults}
+            aria-controls="cost-live-results" onClick={()=>{
+              if (showResults) navigate({view:'cost',step:'input'});
+              setShowLedger(!showLedger&&!showResults);
+            }}>{showLedger||showResults?'Hide cost breakdown':'Show cost breakdown'}</button>}
+          {(showResults||comparison.method==='usage'&&valid)&&<section id="cost-live-results" hidden={publicUsage&&!showLedger&&!showResults} className="reconciliation flow-results" aria-label="Current cost comparison">
             {comparison.method==='totals'&&<button id="cost-edit" className="edit-inputs" onClick={()=>navigate({view:'cost',step:'input'})}>Edit inputs</button>}
             <header className="reconciliation-head"><h2 tabIndex={-1}>Monthly cost comparison</h2><span role="status">{comparison.method==='totals'?'Entered monthly totals':`Live estimate · ${scenario.days} billing days`}</span></header>
             {comparison.method==='totals'?<MonthlyTotalsResult comparison={comparison} vendor={vendor}/>:costs&&sourceCost&&<>
@@ -350,19 +382,43 @@ export function PlannerApp({telemetryConfigured=false,publicTools=false,migratio
           </section>}
         </div>
       </>}
-      {view==='sources'&&<section className="sources"><h2>Official source register</h2><p>List prices and documentation are evidence, not binding quotes. Fabric CU and OneLake prices follow the selected region and their snapshot date; companion-service rates remain dated West US 3 references. Sizing still extrapolates illustrative Eventhouse examples, not validated formulas. Workbook formula alignment pending—source workbook required. Coralogix illustrations are not customer quotes.</p>{sources.map(s=><article key={s.id}><div><h3><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></h3><p>{s.note}</p><small>Checked {s.checked} · {new URL(s.url).hostname}</small></div></article>)}
-        {publicTools?<PublicScope/>:<><h2>Planning and migration boundaries</h2><p>The calculator, manual register and OTel generator remain planning only. Datadog migration separately connects to Fabric, reads source definitions using Datadog read keys, previews a narrow gauge-metric conversion and creates new native Fabric items only after explicit Apply confirmation. It is not full Datadog parity; unsupported content stays manual, partial conversions require acceptance and all migrated alerts remain stopped. No source or target items are deleted or overwritten.</p>
+      {view==='sources'&&publicTools&&<PublicScope/>}
+      {view==='sources'&&!publicTools&&<section className="sources"><h2>Official source register</h2><p>List prices and documentation are evidence, not binding quotes. Fabric CU and OneLake prices follow the selected region and their snapshot date; companion-service rates remain dated West US 3 references. Sizing still extrapolates illustrative Eventhouse examples, not validated formulas. Workbook formula alignment pending—source workbook required. Coralogix illustrations are not customer quotes.</p>{sources.map(s=><article key={s.id}><div><h3><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></h3><p>{s.note}</p><small>Checked {s.checked} · {new URL(s.url).hostname}</small></div></article>)}
+        <h2>Planning and migration boundaries</h2><p>The calculator, manual register and OTel generator remain planning only. Datadog migration separately connects to Fabric, reads source definitions using Datadog read keys, previews a narrow gauge-metric conversion and creates new native Fabric items only after explicit Apply confirmation. It is not full Datadog parity; unsupported content stays manual, partial conversions require acceptance and all migrated alerts remain stopped. No source or target items are deleted or overwritten.</p>
         <p>Planner inputs stay in memory unless you choose browser save or export. Datadog keys and source definitions are held only in the open migration workflow and sent to this app’s authenticated migration function; they are excluded from planner storage and exports. Close or disconnect to clear keys. Only the server-generated migration plan has its own download.</p>
-        <h3>Optional browser telemetry</h3><p>{telemetryConfigured?'Configured for this build.':'Off for this build.'} A build-time Application Insights connection string enables fixed page-route views and a navigation load / first-contentful-paint timing event. Calculator inputs, Datadog keys, imported files, query strings, referrers, request/dependency data and automatic exception details are not collected. SDK cookies, storage, remote configuration and SDK stats are disabled. The network connection still exposes an IP address and user agent to Azure. The connection string is public in the browser bundle, not a secret.</p><h3>Repository shipment boundary</h3><p>Three-signal OTLP ingestion, raw tables/views, Grafana metrics/logs/traces and native Fabric dashboards are the sample foundation. Optional RTI OnCall supports real alert authoring; baseline alert rules, comprehensive automation and production responder schedules are not shipped. Validate every proposed option in your own tenant.</p><h3>Licenses</h3><p>IBM Plex Sans is self-hosted under the <a href="./licenses/ibm-plex-sans.txt" target="_blank" rel="noreferrer">complete SIL Open Font License and copyright notice</a>.</p><p><a href="./licenses/application-insights-sdk.txt" target="_blank" rel="noreferrer">Application Insights SDK and NevWare license notices</a>.</p></>}</section>}
-      <details className="plan-actions"><summary>Plan actions · save, restore &amp; import</summary>
+        <h3>Optional browser telemetry</h3><p>{telemetryConfigured?'Configured for this build.':'Off for this build.'} A build-time Application Insights connection string enables fixed page-route views and a navigation load / first-contentful-paint timing event. Calculator inputs, Datadog keys, imported files, query strings, referrers, request/dependency data and automatic exception details are not collected. SDK cookies, storage, remote configuration and SDK stats are disabled. The network connection still exposes an IP address and user agent to Azure. The connection string is public in the browser bundle, not a secret.</p><h3>Repository shipment boundary</h3><p>Three-signal OTLP ingestion, raw tables/views, Grafana metrics/logs/traces and native Fabric dashboards are the sample foundation. Optional RTI OnCall supports real alert authoring; baseline alert rules, comprehensive automation and production responder schedules are not shipped. Validate every proposed option in your own tenant.</p><h3>Licenses</h3><p>IBM Plex Sans is self-hosted under the <a href="./licenses/ibm-plex-sans.txt" target="_blank" rel="noreferrer">complete SIL Open Font License and copyright notice</a>.</p><p><a href="./licenses/application-insights-sdk.txt" target="_blank" rel="noreferrer">Application Insights SDK and NevWare license notices</a>.</p></section>}
+      {(!publicTools||view!=='sources')&&<details className="plan-actions"><summary>Plan actions · save, restore &amp; import</summary>
       <footer className="local-actions"><span><Check size={15}/>Inputs stay local · no vendor connection</span><button onClick={save}><Save size={16}/>Save in this browser</button><button onClick={()=>{try{const text=localStorage.getItem('migration-advisor-v1');text?restore(text):setMessage('No saved plan in this browser.');}catch{setMessage('Browser storage is unavailable. Use a JSON file instead.');}}}>Restore saved</button><button onClick={()=>{try{localStorage.removeItem('migration-advisor-v1');setMessage('Saved browser plan cleared. Current work remains in memory.');}catch{setMessage('Browser storage unavailable.');}}}>Clear saved</button><button onClick={()=>upload.current?.click()}><FileUp size={16}/>Import JSON</button><input className="sr-only" ref={upload} type="file" accept=".json,application/json" aria-label="Import planner JSON file" tabIndex={-1} onChange={async e=>{const input=e.currentTarget;const f=input.files?.[0];try{if(f){if(f.size>1e6)setMessage('File must be under 1 MB.');else restore(await f.text());}}catch(error){setMessage(`Cannot read file: ${(error as Error).message}`);}finally{input.value='';}}}/></footer>
-      </details>
+      </details>}
       <div className="message" role="status">{message}</div>
-      {(view==='map'||showResults||view==='cost')&&<section className="print-report"><h1>{publicTools?'Observability cost & OTel plan':'Observability migration plan'}</h1><p>Manual planning only · {vendor} → {scenario.dashboard==='grafana'?'Azure Managed Grafana + Fabric Eventhouse':'Fabric Eventhouse + native RTI dashboards'} · per-source pricing dates apply</p>{!publicTools&&<><h2>Feature scope · {counts.selected} / {activeFeatures.length}</h2><p>27 migration categories, not full vendor portfolio or licensing. Native means vendor-owned documented capability, not entitlement.</p>{omittedFeatures.map(f=><p key={f.id}>{f.capabilities[vendor].name}: Not verified in reviewed documentation; omitted from this vendor report.</p>)}{activeFeatures.filter(f=>plan[f.id].needed).map(f=><article key={f.id}><h3>{f.name} · {plan[f.id].priority} · count {plan[f.id].count}</h3><p>{f.capabilities[vendor].support} · {f.capabilities[vendor].description}</p><p>{plan[f.id].target} · {f.status}</p><p>{f.rationale}</p><p>Repository: {f.shipment}</p>{f.capabilities[vendor].evidence.map(source=><p key={source.url}>{source.url} · reviewed {source.reviewed}</p>)}{f.sources.map(id=><p key={id}>{sourceById(id)?.url}</p>)}</article>)}</>}
+      {(view==='map'||showResults||view==='cost')&&<section className="print-report"><h1>{publicTools?'RTI Monitor - Cost and OpenTelemetry plan':'Observability migration plan'}</h1><p>Manual planning only · {vendor} → {scenario.dashboard==='grafana'?'Azure Managed Grafana + Fabric Eventhouse':'Fabric Eventhouse + native RTI dashboards'} · per-source pricing dates apply</p>{!publicTools&&<><h2>Feature scope · {counts.selected} / {activeFeatures.length}</h2><p>27 migration categories, not full vendor portfolio or licensing. Native means vendor-owned documented capability, not entitlement.</p>{omittedFeatures.map(f=><p key={f.id}>{f.capabilities[vendor].name}: Not verified in reviewed documentation; omitted from this vendor report.</p>)}{activeFeatures.filter(f=>plan[f.id].needed).map(f=><article key={f.id}><h3>{f.name} · {plan[f.id].priority} · count {plan[f.id].count}</h3><p>{f.capabilities[vendor].support} · {f.capabilities[vendor].description}</p><p>{plan[f.id].target} · {f.status}</p><p>{f.rationale}</p><p>Repository: {f.shipment}</p>{f.capabilities[vendor].evidence.map(source=><p key={source.url}>{source.url} · reviewed {source.reviewed}</p>)}{f.sources.map(id=><p key={id}>{sourceById(id)?.url}</p>)}</article>)}</>}
         {comparison.method==='totals'?<><h2>Saved legacy monthly totals (USD)</h2>{Object.keys(comparisonErrors).length===0?<MonthlyTotalsResult comparison={comparison} vendor={vendor}/>:<p>Monthly totals are incomplete. No comparison or savings calculated.</p>}</>:costs&&sourceCost&&<><h2>Planning estimate (USD)</h2><p>Illustrative range: {costs.automatic.lowerMonthly===null||costs.automatic.upperMonthly===null?'Outside planning range; pilot sizing required':`${money(costs.automatic.lowerMonthly)} – ${money(costs.automatic.upperMonthly)} / month`}. Actual cost may be outside this range. Not a validated GB-to-Fabric sizing formula or complete bill.</p><CostStack name={vendor} data={sourceCost}/><CostStack name="Azure + Fabric continuous-query reference" data={costs.target} projection/><h3>Automatic assumptions and limitations</h3>{[costs.automatic.basis,...costs.automatic.assumptions,...costs.automatic.limitations].map(item=><p key={item}>{item}</p>)}<h2>Source usage inputs</h2><dl>{([...(['logsGB','traceGB','metricGB','hosts','apmHosts','days'] as NumberKey[]),...(costs.automatic.rum.enabled?(vendor==='Datadog'?['rumSessions','rumMonthlyGB','rumKBPerSession','rumRate']:['cxRumMonthlyGB','cxRumMonthlyCost']) as NumberKey[]:[])]).map(k=><div key={k}><dt>{labels[k]}</dt><dd>{scenario[k]||'Unknown'}</dd></div>)}</dl></>}
         {comparison.method==='usage'&&<CalculatorPrintAssumptions result={costs} scenario={scenario} labels={labels} money={money}/>}
         <OtelPrintReport settings={otelReady?otelSnapshot:null}/><h2>Sources</h2>{sources.map(s=><p key={s.id}>{s.title}: {s.url} (checked {s.checked})</p>)}</section>}
-      <footer className="app-footer"><span>{publicTools?'RTI planning tools':'RTI Migration advisor'} · local-first</span><span>USD · sources checked {checked}</span></footer>
-    </main></div>
+      {!publicTools&&<footer className="app-footer"><span>RTI Migration advisor · local-first</span><span>USD · sources checked {checked}</span></footer>}
+    </main>;
+
+  // Keep both drafts mounted while the public site switches between tools and overview sections.
+  if (PublicSite) return <PublicSite route={route} dark={theme==='dark'} toggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')}>
+    {workspace}
+  </PublicSite>;
+  return <div className="app" id="map">
+    <a href="#main" className="skip" onClick={event=>{event.preventDefault();document.getElementById('main')?.focus();}}>Skip to workspace</a>
+    {navOpen&&<button className="nav-backdrop" aria-label="Close navigation" tabIndex={-1} onClick={closeNavigation}/>}
+    <aside ref={railRef} id="workspace-navigation" className={`sidebar${navOpen?' sidebar-open':''}`} role={navOpen?'dialog':undefined} aria-modal={navOpen?true:undefined} aria-label="RTI navigation">
+      <a className="brand" href="#map" aria-label="RTI Migration advisor, migration map" onClick={()=>{setNavOpen(false);requestAnimationFrame(()=>document.querySelector<HTMLElement>('.workspace-head h1')?.focus({preventScroll:true}));}}><span className="brand-mark"><Map size={22}/></span><span>RTI</span></a>
+      <button className="drawer-close icon-button" aria-label="Close navigation" onClick={closeNavigation}><X size={18}/></button>
+      <nav aria-label="Workspace">{([['map','Migration map',Map],['cost','Cost comparison',Scale],['otel','OTel configuration',Cable],['sources','Sources & scope',BookOpen]] as const).map(([id,label,Icon])=><button key={id} id={`nav-${id}`} title={label} className={view===id?'nav-button active':'nav-button'} aria-current={view===id?'page':undefined} onClick={()=>{setNavOpen(false);setView(id);}}><Icon size={18}/><span>{label}</span></button>)}</nav>
+      <div className="sidebar-note">Local<br/>planner</div>
+    </aside>
+    <div className="workspace" inert={navOpen?true:undefined}>
+      <header className="topbar">
+        <button ref={menuRef} className="icon-button menu-toggle" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={navOpen} onClick={()=>setNavOpen(true)}><Menu size={18}/></button>
+        <nav aria-label="Breadcrumb"><ol className="breadcrumb"><li>RTI Migration advisor</li><li aria-current="page">{view==='map'?'Migration map':view==='cost'?'Cost comparison':view==='otel'?'OTel configuration':'Sources & scope'}</li></ol></nav>
+        <span className="topbar-status"><Check size={13}/>{telemetryConfigured?'Browser telemetry configured':'Local-only'}</span>
+        <button className="icon-button theme-toggle" aria-label={`Switch to ${theme==='dark'?'light':'dark'} theme`} title={`Switch to ${theme==='dark'?'light':'dark'} theme`} onClick={()=>setTheme(t=>t==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button>
+      </header>
+      {workspace}
+    </div>
   </div>;
 }

@@ -1,0 +1,90 @@
+.public-otel .otel-guide {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.public-otel .otel-guide h2 { color: var(--ink); }
+.public-otel .otel-guide dl { margin: 22px 0 0; }
+.public-otel .otel-guide dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.public-otel .otel-guide dt svg { flex-shrink: 0; color: var(--teal); }
+.public-otel .otel-guide dd { margin: 0 0 22px 28px; }
+.public-otel .otel-guide dd:last-child { margin-bottom: 0; }
+.public-otel .otel-guide ol { padding-left: 1.4em; }
+.public-otel .otel-guide li { margin-block: 14px; padding-left: 5px; }
+.public-otel .otel-guide li::marker { color: var(--teal); font-weight: 600; }
+.public-otel .otel-guide .otel-docs { font-size: var(--planner-small); }
+
+.public-otel .otel-target {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(150px, 1fr);
+  gap: 0 18px;
+  align-items: start;
+}
+
+.public-otel .otel-target .field { min-width: 0; }
+.public-otel .otel-signals { gap: 4px 22px; margin-bottom: 16px; }
+.public-otel .otel-signals .check { flex-basis: auto; font-size: 15px; }
+.public-otel :is(.otel-mode,.otel-signals) legend { font-size: var(--planner-small); font-weight: 500; margin-bottom: 0; }
+.public-otel .otel-mode { margin-block: 18px; }
+.public-otel .otel-mode strong { color: var(--ink); font-weight: 600; font-size: 15px; }
+.public-otel .otel-mode small, .public-otel .otel-help { font-size: var(--planner-small); }
+.public-otel .otel-mode input { margin-top: 3px; }
+
+.public-otel .flow-next { margin-top: 0; padding-top: 22px; border-color: var(--line); }
+.public-otel .otel-artifact-feedback p { font-size: var(--planner-small); }
+.public-otel .otel-artifact {
+  margin: 18px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--field-radius);
+  overflow: hidden;
+}
+
+.public-otel .otel-result-heading, .public-otel .otel-artifact header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.public-otel .otel-artifact header { border-color: var(--line); }
+.public-planner .public-otel .otel-artifact h3, .public-planner .public-otel .otel-result-heading h2 {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.public-planner .public-otel .otel-artifact h3 { font-size: 16px; }
+.public-planner .public-otel .otel-artifact button { font-size: var(--planner-small); margin: 0; }
+.public-otel .otel-artifact pre {
+  margin: 0;
+  padding: 18px;
+  font-size: 13px;
+  line-height: 1.65;
+  background: var(--wash);
+  color: var(--ink);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.public-otel .otel-artifact pre:focus-visible { outline-offset: -3px; }
+.public-otel .otel-outputs .otel-help { overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .public-otel .otel-target { grid-template-columns: 1fr; }
+  .public-otel .otel-signals { column-gap: 14px; }
+  .public-otel .otel-artifact header { padding: 12px; }
+  .public-otel .otel-artifact header > div { flex-wrap: wrap; }
+  .public-otel .otel-artifact pre { padding: 12px; }
+}

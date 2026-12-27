@@ -52,4 +52,6 @@ if [[ -z "$HOST" ]]; then
   echo "Could not resolve the public app hostname." >&2
   exit 1
 fi
-printf 'Public planning tools: https://%s/#cost/input\n' "$HOST"
+printf 'RTI Monitor: https://%s/\n' "$HOST"
+printf 'Cost calculator: https://%s/#cost/input\n' "$HOST"
+printf 'OTel setup: https://%s/#otel/input\n' "$HOST"

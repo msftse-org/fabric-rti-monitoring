@@ -6,6 +6,7 @@ import { nativeDashboardAssumption, regionalFabricPricing, workbookAlignmentNoti
 import type { calculateAutomatic } from './automaticTarget';
 
 type Props = {
+  compact?: boolean;
   scenario:Scenario;
   vendor:'Datadog'|'Coralogix';
   onChange:(patch:Partial<Scenario>)=>void;
@@ -21,42 +22,23 @@ export function LiveCostPreview({result,vendor,money}:{result:ReturnType<typeof 
   </output>;
 }
 
-export function CalculatorControls({scenario:s,vendor,onChange,field}:Props) {
+export function CalculatorControls({scenario:s,vendor,onChange,field,compact=false}:Props) {
   const region=regionalFabricPricing(s.region);
-  return <section className="calculator-controls" aria-labelledby="fabric-assumptions-heading">
-    <h3 id="fabric-assumptions-heading">Fabric &amp; retention assumptions</h3>
-    <p className="warning"><strong>{workbookAlignmentNotice}.</strong> Treat these as planning estimates—not a quote—until the checks below match the Excel formulas. The calculator currently uses illustrative published Eventhouse workload references.</p>
-    <h4>Verify against the Excel estimator</h4>
-    <ul className="workbook-verification">
-      <li><strong>Inputs and retention:</strong> The screenshot scenario is 8 GB/day, 7 hot / 30 total retention days, 7:1 compression, 100% active time and US East. The adjustable hot window and compression defaults match the screenshot inputs, not verified workbook formulas.</li>
-      <li><strong>Capacity sizing:</strong> The screenshot reports 4 CUs at $0.18/CU-hour; the advisor’s closest case returns F2 (2 CUs). Reconcile the sizing formula, SKU rounding and active-hours basis.</li>
-      <li><strong>PAYG breakdown:</strong> Screenshot: $515.62/month ($513.92 capacity + $1.70 OneLake). Compare the advisor’s live estimate only after matching capacity and retained-storage assumptions.</li>
-      <li><strong>Reservation:</strong> The screenshot shows $304.22/month, about 41% below its PAYG total. Verify the discount and whether storage is included; <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/fabric-capacity" target="_blank" rel="noreferrer">Fabric reservations cover capacity, not storage</a>.</li>
-    </ul>
-    <div className="field-grid">
-      <label className="field"><span>Fabric / OneLake region</span>
+  const regionField = <label className="field"><span>Fabric / OneLake region</span>
         <select id="input-region" value={region?.id??s.region} onChange={event=>onChange({region:event.target.value})} aria-describedby="fabric-region-rates">
           {!region&&<option value={s.region}>{s.region} · reselect region / quote required</option>}
           {fabricPricing.regions.map(item=><option key={item.id} value={item.id}>{item.label} ({item.id})</option>)}
         </select>
-      </label>
-      {field('hours','Active processing hours in this billing month. Fewer hours may require a larger illustrative SKU; zero hours cannot process nonzero recurring data.')}
-      {field('fabricRetentionDays','Total target retention, including hot data. Does not change the source bill.')}
-      {field('fabricHotDays','Whole days of retained data estimated in hot cache, up to total Fabric retention. Use 0 for no hot cache. Not priced separately.')}
-      {field('fabricCompressionRatio','Divides original GB to estimate stored GB. Use 1 for no compression. Applies to recurring data and historical loads, not compute sizing.')}
-      {field(vendor==='Datadog'?'retention':'cxRetentionDays',vendor==='Datadog'
-        ?'Source indexed-log retention. Public tiers: 3, 7, 15 or 30 days; other days need a matching customer quote.'
-        :'Source retention is quote-dependent, not proportional to days. Confirm that your quoted rates cover this retention.')}
-    </div>
-    <label className="check"><input type="checkbox" checked={s.fabricReservation} onChange={event=>onChange({fabricReservation:event.target.checked})}/>Use a one-year Fabric capacity reservation</label>
+      </label>;
+  const reservation = <label className="check"><input type="checkbox" checked={s.fabricReservation} onChange={event=>onChange({fabricReservation:event.target.checked})}/>Use a one-year Fabric capacity reservation</label>;
+  const rateNotes = <>
     <p className="hint">Full annual commitment: CUs × regional annual price ÷ 12 per month, even when paused or in shorter months. Regional hourly coverage is lost if unused; no carryover. Uncheck for PAYG. <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/fabric-capacity" target="_blank" rel="noreferrer">Reservation terms</a></p>
     <p className="hint" id="fabric-region-rates">
       {region?<>Fabric PAYG: ${region.paygCUHour}/CU-hour · One-year reservation: {region.reservedCUYear===null?'quote required':`$${region.reservedCUYear}/CU-year`} · OneLake Hot: {region.storageGBMonth===null?'quote required':`$${region.storageGBMonth}/GB-month`}.</>:'Unknown region: reselect a catalog region or obtain a quote. No fallback price is used.'}
       {' '}USD retail rates checked {fabricPricing.checkedAt}. <a href={fabricPricing.source} target="_blank" rel="noreferrer">Azure Retail Prices API</a>. Only Fabric CU and OneLake rates follow the selected region; companion services retain dated West US 3 references.
     </p>
-    {region&&s.fabricReservation&&region.reservedCUYear===null&&<p className="warning">No published one-year reservation offer for this region. Obtain a matching quote or explicitly uncheck the reservation to use PAYG.</p>}
-    {region&&region.storageGBMonth===null&&<p className="warning">OneLake storage has no published rate in this regional snapshot. A matching quote is required; no other region is substituted.</p>}
-    <details>
+  </>;
+  const retentionQuote = <details>
       <summary>Source retention quote</summary>
       {vendor==='Datadog'?<>
         <p className="hint">Known public retention tiers use their matching term rates automatically. For a negotiated or custom-retention quote, enter both its rate and the retention days it covers. Changing days invalidates a mismatched quote.</p>
@@ -68,17 +50,73 @@ export function CalculatorControls({scenario:s,vendor,onChange,field}:Props) {
         <label className="check"><input type="checkbox" checked={!s.cxExample} onChange={event=>onChange({cxExample:!event.target.checked,cxQuoteRetentionDays:''})}/>Rates entered below are a customer quote, not a published illustration</label>
         {s.cxContract.trim()&&<p className="hint">The all-in Coralogix actual bill overrides estimated meters and remains unchanged by retention selection.</p>}
       </>}
-    </details>
-    <fieldset className="method-choice"><legend>Dashboard experience</legend>
+    </details>;
+  const dashboard = <fieldset className="method-choice"><legend>Dashboard experience</legend>
       {([['grafana','Azure Managed Grafana'],['fabric','Native Fabric RTI dashboards']] as const).map(([dashboard,label])=><label className="check" key={dashboard}><input type="radio" name="dashboard" value={dashboard} checked={s.dashboard===dashboard} onChange={()=>onChange({dashboard})}/>{label}</label>)}
-    </fieldset>
-    <p className="hint">{s.dashboard==='fabric'?nativeDashboardAssumption:'Grafana includes both X1 hosting (2 Standard Units) and 5 assumed monthly active users at dated West US 3 reference rates.'} <a href="https://learn.microsoft.com/en-us/fabric/enterprise/licenses" target="_blank" rel="noreferrer">Fabric licenses and access</a></p>
-    <h3>One-time historical data load</h3>
+    </fieldset>;
+  const dashboardNote = <p className="hint">{s.dashboard==='fabric'?nativeDashboardAssumption:'Grafana includes both X1 hosting (2 Standard Units) and 5 assumed monthly active users at dated West US 3 reference rates.'} <a href="https://learn.microsoft.com/en-us/fabric/enterprise/licenses" target="_blank" rel="noreferrer">Fabric licenses and access</a></p>;
+  const historicalLoad = <>
     <label className="check"><input type="checkbox" checked={s.oneTimeLoadEnabled} onChange={event=>onChange({oneTimeLoadEnabled:event.target.checked})}/>Estimate a separate one-time load</label>
     {s.oneTimeLoadEnabled&&<>
       <div className="field-grid">{field('oneTimeLoadGB','Uncompressed historical GB, separate from daily recurring usage. Use 0 for no load.')}{field('oneTimeLoadHours','Dedicated additional PAYG burst window, concurrent with recurring capacity; no reserved spare headroom is assumed.')}</div>
       <p className="hint">Uses the same explicitly illustrative workload ratio and rounded SKU, not a validated ingestion benchmark. One-off compute and finite retained storage are shown separately; neither changes perpetual monthly savings.</p>
     </>}
+  </>;
+
+  return <section className="calculator-controls" aria-labelledby="fabric-assumptions-heading">
+    <h3 id="fabric-assumptions-heading">Fabric &amp; retention assumptions</h3>
+    {compact ? <>
+      <div className="field-grid">{regionField}{field('fabricRetentionDays')}</div>
+      {dashboard}
+      {reservation}
+      <p className="hint">{s.fabricReservation
+        ? 'Monthly share of the annual cost, including unused hours.'
+        : 'Capacity is billed for active hours.'}</p>
+      <details>
+        <summary>Storage, active hours and {vendor} retention</summary>
+        <div className="field-grid">
+          {field('fabricHotDays','Part of total retention. Enter 0 to turn off hot cache.')}
+          {field('fabricCompressionRatio','Original volume divided by this factor gives stored volume.')}
+          {field('hours','Fewer hours can require more capacity to process the same data.')}
+          {field(vendor==='Datadog'?'retention':'cxRetentionDays', 'Confirm your contract covers these days.')}
+        </div>
+        {retentionQuote}
+      </details>
+      <details><summary>Regional rates and dashboard pricing</summary>
+        {rateNotes}
+        {dashboardNote}
+        <p className="hint">Sizing uses published Eventhouse workload examples. The results have not been validated against the Excel estimator.</p>
+      </details>
+      <details><summary>One-time historical data load</summary>{historicalLoad}</details>
+    </> : <>
+      <p className="warning"><strong>{workbookAlignmentNotice}.</strong> Treat these as planning estimates—not a quote—until the checks below match the Excel formulas. The calculator currently uses illustrative published Eventhouse workload references.</p>
+    <h4>Verify against the Excel estimator</h4>
+    <ul className="workbook-verification">
+      <li><strong>Inputs and retention:</strong> The screenshot scenario is 8 GB/day, 7 hot / 30 total retention days, 7:1 compression, 100% active time and US East. The adjustable hot window and compression defaults match the screenshot inputs, not verified workbook formulas.</li>
+      <li><strong>Capacity sizing:</strong> The screenshot reports 4 CUs at $0.18/CU-hour; the advisor’s closest case returns F2 (2 CUs). Reconcile the sizing formula, SKU rounding and active-hours basis.</li>
+      <li><strong>PAYG breakdown:</strong> Screenshot: $515.62/month ($513.92 capacity + $1.70 OneLake). Compare the advisor’s live estimate only after matching capacity and retained-storage assumptions.</li>
+      <li><strong>Reservation:</strong> The screenshot shows $304.22/month, about 41% below its PAYG total. Verify the discount and whether storage is included; <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/fabric-capacity" target="_blank" rel="noreferrer">Fabric reservations cover capacity, not storage</a>.</li>
+    </ul>
+      <div className="field-grid">
+        {regionField}
+        {field('hours','Active processing hours in this billing month. Fewer hours may require a larger illustrative SKU; zero hours cannot process nonzero recurring data.')}
+      {field('fabricRetentionDays','Total target retention, including hot data. Does not change the source bill.')}
+      {field('fabricHotDays','Whole days of retained data estimated in hot cache, up to total Fabric retention. Use 0 for no hot cache. Not priced separately.')}
+      {field('fabricCompressionRatio','Divides original GB to estimate stored GB. Use 1 for no compression. Applies to recurring data and historical loads, not compute sizing.')}
+      {field(vendor==='Datadog'?'retention':'cxRetentionDays',vendor==='Datadog'
+        ?'Source indexed-log retention. Public tiers: 3, 7, 15 or 30 days; other days need a matching customer quote.'
+        :'Source retention is quote-dependent, not proportional to days. Confirm that your quoted rates cover this retention.')}
+      </div>
+      {reservation}
+      {rateNotes}
+      {retentionQuote}
+      {dashboard}
+      {dashboardNote}
+      <h3>One-time historical data load</h3>
+      {historicalLoad}
+    </>}
+    {region&&s.fabricReservation&&region.reservedCUYear===null&&<p className="warning">No published one-year reservation offer for this region. Obtain a matching quote or explicitly uncheck the reservation to use PAYG.</p>}
+    {region&&region.storageGBMonth===null&&<p className="warning">OneLake storage has no published rate in this regional snapshot. A matching quote is required; no other region is substituted.</p>}
   </section>;
 }
 

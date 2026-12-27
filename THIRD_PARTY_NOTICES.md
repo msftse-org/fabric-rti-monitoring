@@ -63,6 +63,11 @@ Copyright 2019 IBM Corp. The font software retains the
 license. Its copyright and license notice is included with the app at
 [`public/licenses/ibm-plex-sans.txt`](apps/migration-advisor/packages/frontend/public/licenses/ibm-plex-sans.txt).
 
+The standalone public site bundles [Public Sans](https://fontsource.org/fonts/public-sans)
+from Fontsource. Copyright 2015 The Public Sans Project Authors. The font software
+uses the [SIL Open Font License 1.1](https://openfontlicense.org/). Its notice
+is included at [`public/licenses/public-sans.txt`](apps/migration-advisor/packages/frontend/public/licenses/public-sans.txt).
+
 ## Application Insights browser SDK
 
 The optional migration advisor browser telemetry bundles the Microsoft

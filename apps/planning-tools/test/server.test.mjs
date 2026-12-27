@@ -14,6 +14,7 @@ before(async () => {
   await writeFile(join(directory, 'public', 'licenses', 'font.txt'), 'Bundled font license');
   await writeFile(join(directory, 'public', 'index.html'), '<h1>Planning tools</h1>');
   await writeFile(join(directory, 'public', 'assets', 'app-123.js'), 'console.log("planner");');
+  await writeFile(join(directory, 'public', 'assets', 'preview.webp'), 'sample');
   await writeFile(join(directory, 'private.json'), '{"secret":"test fixture"}');
   await symlink(join(directory, 'private.json'), join(directory, 'public', 'linked.json'));
   server = createPlannerServer(join(directory, 'public'));
@@ -45,6 +46,13 @@ test('supports HEAD and immutable caching for bundled assets', async () => {
   assert.match(response.headers.get('cache-control'), /immutable/);
   assert.ok(Number(response.headers.get('content-length')) > 0);
   assert.equal(await response.text(), '');
+});
+
+test('serves bundled product screenshots with the correct MIME type', async () => {
+  const response = await fetch(base + '/assets/preview.webp');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/webp');
+  assert.match(response.headers.get('cache-control'), /immutable/);
 });
 
 test('serves the bundled font license as plain text', async () => {
