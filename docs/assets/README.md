@@ -42,7 +42,8 @@ The final generation prompts are preserved in [image-prompts.md](image-prompts.m
 The [planning tool screenshots](planning-tools/) use a clean browser session
 with sample data. The files prefixed with `before-` show the original hosted
 calculator and OTel helper. The others show the standalone RTI Monitor build.
-Desktop captures are 1440 x 900. Both mobile captures are 390 x 844.
+Desktop captures use a 1440 x 900 viewport. The tour image shows only the
+investigation section. Both mobile captures are 390 x 844.
 The [standalone tools guide](../migration-advisor.md#standalone-public-calculator-and-otel-helper)
 describes the routes and how to preview the build.
 

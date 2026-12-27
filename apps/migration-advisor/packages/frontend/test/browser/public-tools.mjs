@@ -64,12 +64,19 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await page.waitForURL('**/#overview');
     await page.getByRole('link', { name: 'Explore the demo' }).click();
     await page.waitForURL('**/#tour');
+    const views = page.getByRole('group', { name: 'Investigation views' });
+    await views.getByRole('button', { name: 'Metrics' }).focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await page.getByRole('button', { name: 'Enlarge Traces screenshot' }).waitFor();
+    assert.match(await page.locator('#tour-detail').innerText(), /120 ms/);
     const screenshots = new Set();
     for (const name of ['Metrics', 'Traces', 'Logs']) {
-      const button = page.getByRole('group', { name: 'Investigation views' })
-        .getByRole('button', { name: new RegExp('^' + name) });
+      const button = views.getByRole('button', { name, exact: true });
+      assert.ok((await button.boundingBox()).height >= 44);
       await button.click();
       assert.equal(await button.getAttribute('aria-pressed'), 'true');
+      assert.equal(await views.getByRole('button', { pressed: true }).count(), 1);
       const enlarge = page.getByRole('button', { name: `Enlarge ${name} screenshot` });
       const src = await enlarge.locator('img').evaluate(async image => {
         await image.decode();

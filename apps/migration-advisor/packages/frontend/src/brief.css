@@ -31,7 +31,8 @@
   .tour-layout { display: flex; flex-direction: column; gap: 5mm; }
   .tour-content { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 3mm 7mm; align-items: center; }
   .tour-steps { margin: 0; justify-self: end; }
-  .tour-steps button { height: auto; font-size: 11pt; border: none; }
+  .tour-steps button { padding: 0; background: none; color: var(--teal); font-size: 11pt; border: none; }
+  .tour-steps svg { display: none; }
   .tour-content p { font-size: 11pt; min-height: 0; margin: 0; }
   .tour-content a { font-size: 9pt; width: 33mm; line-height: 1.45; }
   .tour-content a svg { flex: none; }

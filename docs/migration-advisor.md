@@ -56,6 +56,7 @@ preview server. The calculator has its own report.
 ![RTI Monitor showing the timing of a failed checkout request](assets/planning-tools/overview.png)
 
 View the [mobile overview](assets/planning-tools/mobile.png),
+[checkout investigation](assets/planning-tools/tour.png),
 [architecture](assets/planning-tools/architecture.png),
 [calculator](assets/planning-tools/calculator.png), or
 [Collector setup](assets/planning-tools/setup.png). The screenshots use the

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowRight, ArrowUpRight, Expand, Menu, Moon, Printer, Sun, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChartGantt, ChartLine, Expand, Logs, Menu, Moon, Printer, Sun, X } from 'lucide-react';
 import type { FlowRoute } from './flow';
 import { Architecture } from './Architecture';
 import { TraceTimeline } from './TraceTimeline';
@@ -23,18 +23,21 @@ const signals = ['Metrics', 'Traces', 'Logs'] as const;
 type Signal = typeof signals[number];
 const investigation = {
   Metrics: {
+    icon: ChartLine,
     image: overview,
     title: '11.96% of checkouts failed',
     detail: 'Of 2,224 checkout requests, 11.96% failed. Open a trace from the spike in errors.',
     alt: 'Checkout service summary with request and error charts and 632 ms p95 latency.',
   },
   Traces: {
+    icon: ChartGantt,
     image: traces,
     title: '120 ms checkout trace',
     detail: 'One failed checkout took 120 ms. The payment service spent 25 ms waiting on PostgreSQL.',
     alt: 'A trace waterfall showing the failed payment operation and its PostgreSQL span.',
   },
   Logs: {
+    icon: Logs,
     image: logs,
     title: 'PostgreSQL deadlock',
     detail: 'Logs for the same trace ID show a deadlock while the payment service wrote to PostgreSQL.',
@@ -100,13 +103,16 @@ function ProductTour({ selected, onSelect }: { selected: Signal; onSelect: (sign
         <div className="tour-content">
           <h2 id="tour-title" className="section-title">Why did checkout fail?</h2>
           <div className="tour-steps" role="group" aria-label="Investigation views">
-            {signals.map(name =>
-              <button type="button" key={name} aria-pressed={name === selected} aria-controls="tour-preview" onClick={() => onSelect(name)}>
-                {name}
-              </button>
-            )}
+            {signals.map(name => {
+              const Icon = investigation[name].icon;
+              return (
+                <button type="button" key={name} aria-pressed={name === selected} aria-controls="tour-preview tour-detail" onClick={() => onSelect(name)}>
+                  <Icon size={16} aria-hidden="true"/>{name}
+                </button>
+              );
+            })}
           </div>
-          <p aria-live="polite" aria-atomic="true">{step.detail}</p>
+          <p id="tour-detail" aria-live="polite" aria-atomic="true">{step.detail}</p>
           <a href={guides+'mock-apps.md'} target="_blank" rel="noreferrer">Demo app with synthetic data <ArrowUpRight size={15}/></a>
         </div>
         <button type="button" id="tour-preview" className="preview-open" aria-label={`Enlarge ${selected} screenshot`} onClick={enlarge}>
