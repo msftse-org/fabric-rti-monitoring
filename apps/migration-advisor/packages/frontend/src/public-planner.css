@@ -1,0 +1,181 @@
+.public-planner {
+  --inset: clamp(20px, 2.3vw, 32px);
+  --planner-columns: minmax(0, 1.65fr) minmax(360px, 1fr);
+  --planner-gap: clamp(36px, 5vw, 80px);
+  --planner-small: 14px;
+  min-height: calc(100dvh - var(--bar-height));
+  background: var(--paper);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.public-planner main { padding: clamp(28px, 3.5vw, 52px) 0; }
+.public-planner .workspace-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: var(--inset);
+  margin-bottom: var(--inset);
+  border-bottom: 1px solid var(--line);
+}
+.public-planner .workspace-head h1 {
+  font-family: var(--display-font);
+  font-weight: 500;
+  font-size: clamp(36px, 4vw, 50px);
+  line-height: 1.08;
+  letter-spacing: -.04em;
+}
+.public-planner .workspace-head p { font-size: 16px; margin-top: 12px; }
+.public-planner h2 { font-size: 22px; letter-spacing: -.03em; }
+.public-planner .toolbar { flex-direction: row; margin: 0; gap: 4px; }
+.public-planner button:not(.site-link) {
+  min-height: 40px;
+  font-size: var(--planner-small);
+  border-radius: var(--field-radius);
+  border-color: var(--line);
+}
+.public-planner .toolbar button { background: transparent; color: var(--muted); border: 0; }
+.public-planner .toolbar button:hover { background: var(--wash); color: var(--ink); }
+.public-planner .vendor-switch {
+  background: var(--wash);
+  border-radius: var(--field-radius);
+  padding: 3px;
+}
+.public-planner .vendor-switch button {
+  min-height: 34px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+}
+.public-planner .vendor-switch button:hover { color: var(--ink); }
+.public-planner .vendor-switch button[aria-pressed=true] {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.public-planner button.primary-button {
+  background: var(--primary-bg);
+  color: white;
+  border-color: transparent;
+  padding: 10px 18px;
+}
+.public-planner button.primary-button:hover { background: var(--primary-hover); }
+.public-planner .inputs { border: 0; padding: 0; background: transparent; }
+.public-planner .inputs h3 { font-size: 18px; letter-spacing: -.02em; margin: 16px 0 12px; padding-top: 24px; }
+.public-planner :is(.field,.check,.method-choice legend) { font-size: var(--planner-small); }
+.public-planner .field-grid { gap: 4px 16px; }
+.public-planner .field > span { font-weight: 500; }
+.public-planner .field input, .public-planner .field select {
+  font-size: 16px;
+  border-radius: var(--field-radius);
+  min-height: 44px;
+  padding: 9px 12px;
+  min-width: 0;
+}
+.public-planner .field :is(input,select):hover { border-color: var(--muted); }
+.public-planner .hint, .public-planner .field small, .public-planner .field-error {
+  font-size: var(--planner-small);
+  line-height: 1.5;
+}
+.public-planner .field:has([aria-invalid=true]) .field-error { color: var(--warning-text) !important; }
+.public-planner .field input[aria-invalid=true] { border-color: var(--warning-text); }
+.public-planner .inputs details { padding: 0; margin: 0; }
+.public-planner .inputs summary, .public-planner .plan-actions summary {
+  padding-block: 16px;
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 500;
+  cursor: pointer;
+}
+.public-planner summary:hover { color: var(--teal); }
+.public-planner .inputs summary::marker, .public-planner .plan-actions summary::marker { color: var(--muted); }
+.public-planner .plan-actions { margin-top: 24px; padding: 0; }
+.public-planner .local-actions span, .public-planner .message { font-size: var(--planner-small); }
+.public-planner .message:empty { display: none; }
+.public-planner .message:not(:empty) {
+  position: sticky; bottom: 16px; border: 1px solid var(--line); border-radius: var(--field-radius);
+  background: var(--surface); padding: 12px 16px; color: var(--ink);
+}
+.cost-planner, .public-planner .public-otel {
+  display: grid;
+  grid-template-columns: var(--planner-columns);
+  align-items: start;
+  gap: 24px var(--planner-gap);
+}
+.cost-planner .flow-inputs, .public-otel > .inputs { margin: 0; width: 100%; max-width: none; min-width: 0; }
+.usage-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.usage-heading h2 { margin: 0; }
+.usage-heading + .hint { margin: 6px 0 12px; }
+.cost-planner .daily-volume { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.daily-volume .field { position: relative; }
+.daily-volume .field::after {
+  content: "GB/day"; position: absolute; right: 12px; top: 39px; color: var(--muted); font-size: 13px; pointer-events: none;
+}
+.public-planner .daily-volume input { padding-inline-end: 65px; }
+.cost-planner .usage-import { margin: 4px 0 0; border: 0; }
+.cost-planner .usage-import > summary { color: var(--teal); }
+.cost-planner .vendor-import { margin-top: 0; }
+.cost-planner .calculator-controls h3 { margin-top: 8px; }
+.cost-planner .method-choice { margin: 16px 0 8px; gap: 0 22px; }
+.cost-planner .method-choice legend { margin: 0; }
+.cost-planner .calculator-controls > .check { padding-bottom: 0; }
+.estimate-panel, .public-otel .otel-guide {
+  min-width: 0;
+  padding: var(--inset);
+  background: var(--wash);
+  border-radius: var(--panel-radius);
+}
+.estimate-panel {
+  position: sticky;
+  top: calc(var(--bar-height) + 24px);
+  font-variant-numeric: tabular-nums;
+}
+.estimate-total output { display: block; color: var(--muted); font-size: 16px; margin: 12px 0 6px; line-height: 1.2; }
+.estimate-total output strong { color: var(--ink); font-size: clamp(34px, 3.3vw, 46px); font-weight: 500; letter-spacing: -.04em; }
+.estimate-panel p { color: var(--muted); font-size: var(--planner-small); margin: 0; }
+.estimate-panel .breakdown { padding: 24px 0 18px; }
+.estimate-panel .breakdown-bar { height: 8px; }
+.estimate-panel .breakdown-legend { margin: 20px 0 6px; gap: 10px; }
+.estimate-panel .breakdown-legend li { font-size: var(--planner-small); }
+.estimate-panel .breakdown-legend i { width: 8px; height: 8px; }
+.estimate-compare { margin-block: 20px; font-size: 15px; display: grid; gap: 8px; }
+.estimate-compare > div { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.estimate-compare strong { font-weight: 600; }
+.estimate-panel .site-link { margin-top: 12px; font-size: 15px; }
+.cost-planner .ledger-toggle, .cost-planner .flow-results { grid-column: 1 / -1; }
+.cost-planner .flow-results { min-width: 0; }
+.cost-planner .flow-results h2 { scroll-margin-top: 22px; }
+.public-planner .flow-results[hidden] { display: none; }
+@media (max-height: 780px) { .estimate-panel { position: static; } }
+@media (max-width: 960px) {
+  .public-planner { --planner-columns: minmax(0, 1fr); }
+  .estimate-panel { grid-row: 1; position: static; }
+  .estimate-total { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; }
+  .estimate-total output { margin: 0; }
+  .estimate-total p { width: 100%; }
+  .estimate-panel .breakdown { display: none; }
+  .estimate-total { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .estimate-compare { margin: 0 0 10px; font-size: var(--planner-small); }
+  .estimate-panel p { font-size: 13px; }
+  .estimate-panel .site-link { margin-top: 6px; }
+}
+@media (max-width: 700px) {
+  .public-planner .workspace-head { gap: 8px; padding: 0; border: 0; margin-bottom: 16px; }
+  .public-planner .workspace-head p { font-size: 15px; }
+  .public-planner .toolbar { width: 100%; }
+  .public-planner .toolbar button { padding-inline: 4px; justify-content: flex-start; }
+  .public-planner button:not(.site-link) { min-height: 44px; }
+  .public-planner .field input:placeholder-shown { text-overflow: ellipsis; }
+  .cost-planner .daily-volume { gap: 8px; }
+  .public-planner .daily-volume input { padding-inline-end: 9px; }
+  .daily-volume .field::after { display: none; }
+  .estimate-total h2 { font-size: 18px; }
+  .estimate-total output { font-size: 13px; }
+  .estimate-total output strong { font-size: 26px; }
+  .estimate-panel { padding: 16px; }
+  .estimate-panel .site-link { margin-top: 4px; }
+}
+@media print {
+  .public-planner main { padding: 0; width: 100%; }
+  .public-planner { background: white; }
+}

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const frontend = fileURLToPath(new URL('.', import.meta.url));
+const fontLicenses = ['licenses/ibm-plex-sans.txt', 'licenses/public-sans.txt'];
 export default defineConfig(({ mode }) => ({
   root: mode === 'public' ? `${frontend}public-app` : frontend,
   publicDir: mode === 'public' ? false : `${frontend}public`,
@@ -16,8 +17,20 @@ export default defineConfig(({ mode }) => ({
   build: { outDir: mode === 'public' ? `${frontend}dist-public` : `${frontend}dist`, emptyOutDir: true },
   plugins: mode === 'public' ? [{
     name: 'public-font-license',
+    // Keep the same short allowlist for development and production without
+    // exposing the protected advisor's public directory.
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const license = fontLicenses.find(path => req.url === '/' + path);
+        if (!license) return next();
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.end(readFileSync(`${frontend}public/${license}`));
+      });
+    },
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'licenses/ibm-plex-sans.txt', source: readFileSync(`${frontend}public/licenses/ibm-plex-sans.txt`, 'utf8') });
+      for (const fileName of fontLicenses) {
+        this.emitFile({ type: 'asset', fileName, source: readFileSync(`${frontend}public/${fileName}`, 'utf8') });
+      }
     },
   }] : [],
 }));

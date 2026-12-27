@@ -1,0 +1,58 @@
+/* A4 handout of the chosen incident view and architecture. The tools use their own reports. */
+@media print {
+  @page solution { size: A4; margin: 0; }
+  .site-header, .site-footer, .site-dialog, .hero-actions, .architecture-choices,
+  .preview-open svg, .tour-steps [aria-pressed=false], .pilot-links button,
+  .local-tool, .trace-timeline figcaption a svg:last-child { display: none; }
+  main.site-home {
+    page: solution;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    --gutter: 14mm;
+    font-size: 10.5pt;
+  }
+  main.site-home > * { display: block !important; }
+  main.site-home > .brief-header {
+    display: flex !important; justify-content: space-between; align-items: center;
+    height: 22mm; margin-inline: var(--gutter); border-bottom: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .brief-header:not(:first-child) { break-before: page; }
+  .brief-header .site-brand { font-size: 16pt; }
+  main.site-home > .site-hero { display: grid !important; grid-template-columns: 1fr 1fr; padding-block: 10mm; }
+  .site-hero h1 { font-size: 30pt; line-height: 1.06; }
+  .site-hero p { margin: 4mm 0 0; font-size: 11pt; }
+  .trace-timeline { --span-height: 6mm; font-size: 9pt; }
+  .trace-timeline ol { gap: 4px; }
+  .trace-span { padding-inline: 8px; }
+  .trace-axis, .trace-time, .trace-timeline figcaption { font-size: 8pt; }
+  .trace-timeline figcaption a { pointer-events: none; }
+  .tour { padding-block: 9mm; }
+  .tour-layout { display: flex; flex-direction: column; gap: 5mm; }
+  .tour-content { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 3mm 7mm; align-items: center; }
+  .tour-steps { margin: 0; justify-self: end; }
+  .tour-steps button { height: auto; font-size: 11pt; border: none; }
+  .tour-content p { font-size: 11pt; min-height: 0; margin: 0; }
+  .tour-content a { font-size: 9pt; width: 33mm; line-height: 1.45; }
+  .tour-content a svg { flex: none; }
+  .preview-open { box-shadow: none; border: 1px solid var(--line); border-radius: 6px; }
+  .brief-evidence { padding-top: 8mm; }
+  .brief-evidence code { display: block; margin-top: 2mm; font-size: 10pt; }
+  .section-title { font-size: 24pt; }
+  .site-home .architecture { padding-block: 10mm; --node-size: 15mm; }
+  .architecture-head { margin-bottom: 6mm; }
+  .architecture-diagram ol { padding-block: 7mm; }
+  .architecture-diagram li { font-size: 9pt; text-wrap: balance; }
+  .architecture-diagram li strong { font-size: 10pt; }
+  .architecture-diagram figcaption { padding-block: 5mm; font-size: 10pt; }
+  main.site-home > .adoption { display: grid !important; grid-template-columns: 35fr 65fr; gap: 10mm; padding-block: 12mm; }
+  .adoption h3 { font-size: 12pt; }
+  .adoption p, .adoption li p { font-size: 10.5pt; margin: 2mm 0; line-height: 1.5; }
+  .adoption .site-button { background: none; padding: 0; min-height: 0; color: var(--teal); text-decoration: underline; font-size: 10.5pt; }
+  .adoption ol { padding-left: 5mm; }
+  .adoption li { padding-left: 2mm; }
+  .adoption li + li { margin-top: 6mm; }
+  .brief-resources { break-inside: avoid; padding: 6mm 8mm; background: var(--wash); border-radius: var(--panel-radius); }
+  .brief-resources p { margin: 1mm 0 2mm; }
+  .brief-resources svg { vertical-align: middle; }
+}
